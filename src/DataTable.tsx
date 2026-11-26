@@ -23,7 +23,7 @@ import {
     useReactTable
 } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { AdjustmentsVerticalIcon, ArrowDownTrayIcon, ArrowPathIcon, ArrowUpTrayIcon, Bars3Icon, BarsArrowDownIcon, BarsArrowUpIcon, ChevronDoubleLeftIcon, ChevronDoubleRightIcon, ChevronLeftIcon, ClipboardDocumentIcon, CommandLineIcon, FunnelIcon, MapPinIcon, TrashIcon, XMarkIcon as XMarkOutlineIcon } from "@heroicons/react/24/outline";
+import { AdjustmentsVerticalIcon, ArrowDownTrayIcon, ArrowPathIcon, ArrowUpTrayIcon, Bars3Icon, BarsArrowDownIcon, BarsArrowUpIcon, ChevronDoubleLeftIcon, ChevronDoubleRightIcon, CheckCircleIcon, ChevronLeftIcon, ClipboardDocumentIcon, CommandLineIcon, DocumentDuplicateIcon, FunnelIcon, MapPinIcon, TrashIcon, XMarkIcon as XMarkOutlineIcon } from "@heroicons/react/24/outline";
 import { Button, Card, PopoverButton, TBody, THead, Table, Td, Th, Tr } from "./ui";
 import { ChevronDownIcon, ChevronRightIcon, XMarkIcon } from "@heroicons/react/20/solid";
 import { CSSProperties, DragEvent, UIEvent, forwardRef, useCallback, useDeferredValue, useEffect, useImperativeHandle, useMemo, useRef, useState, type ForwardedRef, type MouseEvent as ReactMouseEvent, type ReactElement, type RefAttributes } from "react";
@@ -33,6 +33,7 @@ import { CollapsibleSearch } from "./components/CollapsibleSearch";
 import { TableColumnVisibility } from "./components/TableColumnVisibility";
 import { TableViewMenu, type TableViewSettings } from "./components/TableViewMenu";
 import { ColumnHeaderContextMenu } from "./components/ColumnHeaderContextMenu";
+import { ContextMenu } from "./components/ContextMenu";
 import { ColumnResizeHandle } from "./components/ColumnResizeHandle";
 import { ExportMenuButton } from "./components/ExportMenuButton";
 import { HeaderSort } from "./components/HeaderSort";
@@ -45,6 +46,7 @@ import {
     columnFilter,
 } from "./filters/ColumnHeaderFilters";
 import type {
+    DataTableContextMenuItem,
     DataTableGroupItem,
     DataTableHandle,
     DataTableLoadOptions,
@@ -203,6 +205,7 @@ function DataTableInner<T extends Record<string, any>>({
     isTransferSelectedDisabled = false,
     selectionActions,
     onRowDoubleClick,
+    rowContextMenu,
     rowClassName,
     rowStyle,
     enableSettingsPanel = false,
@@ -287,6 +290,11 @@ function DataTableInner<T extends Record<string, any>>({
         columnId: string;
         x: number;
         y: number;
+    } | null>(null);
+    const [rowMenu, setRowMenu] = useState<{
+        x: number;
+        y: number;
+        items: DataTableContextMenuItem[];
     } | null>(null);
     const [expanded, setExpanded] = useState<ExpandedState>(
         (defaultViewSettings?.expandGroups ?? true) ? true : {},
@@ -1500,6 +1508,103 @@ function DataTableInner<T extends Record<string, any>>({
         }
         closeHeaderContextMenu();
     };
+
+    const closeRowMenu = useCallback(() => setRowMenu(null), []);
+
+    const copyToClipboard = async (text: string, successMessage: string) => {
+        try {
+            await navigator.clipboard.writeText(text);
+            notify("success", successMessage, onNotify);
+        } catch {
+            notify("error", "Panoya kopyalanamadı", onNotify);
+        }
+    };
+
+    const handleRowContextMenu = (event: ReactMouseEvent<HTMLTableRowElement>, row: Row<T>) => {
+        if (!rowContextMenu || isRemoteGroupPlaceholder(row.original)) {
+            return;
+        }
+        const target = event.target as HTMLElement;
+        // Etkilesimli ogelerde (input, link...) tarayicinin kendi menusu kalsin
+        if (target.closest(ROW_INTERACTIVE_SELECTOR)) {
+            return;
+        }
+        const cellColumnId = target.closest<HTMLElement>("[data-column-id]")?.dataset.columnId ?? null;
+        const columnId = cellColumnId && !isSelectColumnId(cellColumnId) ? cellColumnId : null;
+        const value = columnId ? row.getValue(columnId) : undefined;
+        const displayValue = columnId ? getDisplayCellText(columnId, value) : "";
+        const copyValue = (cellValue: unknown, id: string) =>
+            cellValue === null || cellValue === undefined ? "" : getDisplayCellText(id, cellValue);
+        const isSelected = row.getIsSelected();
+        const canSelect = rowSelectionEnabled && row.getCanSelect();
+        const selectedRows = rowSelectionEnabled
+            ? table
+                .getSelectedRowModel()
+                .flatRows
+                .filter((selectedRow) => !selectedRow.getIsGrouped()
+                    && !isRemoteGroupPlaceholder(selectedRow.original))
+                .map((selectedRow) => selectedRow.original)
+            : [];
+
+        const defaultItems: DataTableContextMenuItem[] = [
+            {
+                key: "copy-cell",
+                label: "Hücreyi kopyala",
+                icon: <ClipboardDocumentIcon />,
+                disabled: !columnId,
+                onSelect: () => {
+                    if (columnId) void copyToClipboard(copyValue(value, columnId), "Hücre panoya kopyalandı");
+                },
+            },
+            {
+                key: "copy-row",
+                label: "Satırı kopyala",
+                icon: <DocumentDuplicateIcon />,
+                onSelect: () => {
+                    const text = reorderPinnedColumns(
+                        row.getVisibleCells(),
+                        (cell) => cell.column.id,
+                        pinnedLeftColumn,
+                        pinnedRightColumn,
+                    )
+                        .filter((cell) => !isSelectColumnId(cell.column.id))
+                        .map((cell) => copyValue(cell.getValue(), cell.column.id))
+                        .join("\t");
+                    void copyToClipboard(text, "Satır panoya kopyalandı");
+                },
+            },
+            ...(canSelect
+                ? [
+                    { type: "separator" as const, key: "selection-separator" },
+                    {
+                        key: "toggle-selection",
+                        label: isSelected ? "Seçimi kaldır" : "Seç",
+                        icon: <CheckCircleIcon />,
+                        onSelect: () => row.toggleSelected(!isSelected),
+                    },
+                ]
+                : []),
+        ];
+
+        const items = rowContextMenu === true
+            ? defaultItems
+            : rowContextMenu({
+                row: row.original,
+                index: row.index,
+                columnId,
+                value,
+                displayValue,
+                selectedRows,
+                isSelected,
+                defaultItems,
+                event,
+            });
+        if (!items || items.length === 0) {
+            return;
+        }
+        event.preventDefault();
+        setRowMenu({ x: event.clientX, y: event.clientY, items });
+    };
     const columnTemplate = (() => {
         if (useSizedColumns) {
             return visibleLeafColumns.map((column) => {
@@ -2527,6 +2632,9 @@ function DataTableInner<T extends Record<string, any>>({
                                                         onRowDoubleClick(row.original, event);
                                                     }
                                                     : undefined}
+                                                onContextMenu={rowContextMenu
+                                                    ? (event) => handleRowContextMenu(event, row)
+                                                    : undefined}
                                             >
                                                 {reorderPinnedColumns(
                                                     row.getVisibleCells(),
@@ -2542,6 +2650,7 @@ function DataTableInner<T extends Record<string, any>>({
                                                     return (
                                                         <Td
                                                             key={cell.id}
+                                                            data-column-id={cell.column.id}
                                                             className={clsx(
                                                                 "border-r border-gray-200 px-4 py-3 dark:border-dark-600 last:border-r-0",
                                                                 isSelectColumn && SELECT_COLUMN_CELL_CLASS,
@@ -2815,88 +2924,110 @@ function DataTableInner<T extends Record<string, any>>({
                                 </div>
                             </div>
                         )}
-                        <div className="flex items-center justify-between px-4 py-3 border-t border-gray-200 dark:border-dark-500">
-                        <div className="flex items-center gap-2">
-                            <span className="text-sm text-gray-700 dark:text-gray-300">
-                                Sayfa başına:
-                            </span>
-                            <select
-                                value={table.getState().pagination.pageSize}
-                                onChange={(e) => {
-                                    table.setPageSize(Number(e.target.value));
-                                }}
-                                className="rounded-md border border-gray-300 dark:border-dark-500 bg-white dark:bg-dark-700 px-2 py-1 text-sm text-gray-700 dark:text-gray-300"
-                            >
-                                {pageSizeOptions.map((pageSize) => (
-                                    <option key={pageSize} value={pageSize}>
-                                        {pageSize}
-                                    </option>
-                                ))}
-                            </select>
-                            <span className="text-sm text-gray-700 dark:text-gray-300">
-                                {(isManualPagination ? effectivePageRowCount ?? 0 : table.getFilteredRowModel().rows.length)} {itemLabel} içinden{' '}
-                                {((isManualPagination ? effectivePageRowCount ?? 0 : table.getFilteredRowModel().rows.length) === 0)
-                                    ? 0
-                                    : table.getState().pagination.pageIndex * table.getState().pagination.pageSize + 1}-
-                                {Math.min(
-                                    (table.getState().pagination.pageIndex + 1) * table.getState().pagination.pageSize,
-                                    isManualPagination ? effectivePageRowCount ?? 0 : table.getFilteredRowModel().rows.length
-                                )}{' '}
-                                arası gösteriliyor
-                            </span>
-                        </div>
+                        {(() => {
+                            const totalCount = isManualPagination
+                                ? effectivePageRowCount ?? 0
+                                : table.getFilteredRowModel().rows.length;
+                            const { pageIndex, pageSize } = table.getState().pagination;
+                            const rangeStart = totalCount === 0 ? 0 : pageIndex * pageSize + 1;
+                            const rangeEnd = Math.min((pageIndex + 1) * pageSize, totalCount);
+                            const pageCount = Math.max(table.getPageCount(), 1);
+                            const navButtonClass = "size-9 shrink-0 rounded-full @xl:size-8";
+                            return (
+                                // Dar tablolarda (konteyner < 36rem) iki satir: ustte sayfa gezintisi, altta sayfa boyutu ve ozet
+                                <div className="@container border-t border-gray-200 px-4 py-3 dark:border-dark-500">
+                                    <div className="flex flex-col gap-3 @xl:flex-row @xl:items-center @xl:justify-between">
+                                        <div className="flex min-w-0 items-center justify-between gap-3 text-sm text-gray-700 dark:text-gray-300 @xl:justify-start">
+                                            <label className="flex shrink-0 items-center gap-2">
+                                                <span className="hidden @xl:inline">Sayfa başına:</span>
+                                                <span className="@xl:hidden">Göster</span>
+                                                <select
+                                                    value={pageSize}
+                                                    onChange={(e) => {
+                                                        table.setPageSize(Number(e.target.value));
+                                                    }}
+                                                    aria-label="Sayfa başına kayıt"
+                                                    className="rounded-md border border-gray-300 dark:border-dark-500 bg-white dark:bg-dark-700 px-2 py-1 text-sm text-gray-700 dark:text-gray-300"
+                                                >
+                                                    {pageSizeOptions.map((option) => (
+                                                        <option key={option} value={option}>
+                                                            {option}
+                                                        </option>
+                                                    ))}
+                                                </select>
+                                            </label>
+                                            <span className="min-w-0 truncate text-right tabular-nums @xl:text-left">
+                                                <span className="hidden @xl:inline">
+                                                    {totalCount} {itemLabel} içinden {rangeStart}-{rangeEnd} arası gösteriliyor
+                                                </span>
+                                                <span className="@xl:hidden">
+                                                    {rangeStart}–{rangeEnd} / {totalCount} {itemLabel}
+                                                </span>
+                                            </span>
+                                        </div>
 
-                        <div className="flex items-center gap-1">
-                            <Button
-                                onClick={() => table.setPageIndex(0)}
-                                disabled={!table.getCanPreviousPage()}
-                                variant="flat"
-                                isIcon
-                                className="size-8 rounded-full"
-                                title="İlk sayfa"
-                            >
-                                <ChevronDoubleLeftIcon className="size-4" />
-                            </Button>
-                            <Button
-                                onClick={() => table.previousPage()}
-                                disabled={!table.getCanPreviousPage()}
-                                variant="flat"
-                                isIcon
-                                className="size-8 rounded-full"
-                                title="Önceki sayfa"
-                            >
-                                <ChevronLeftIcon className="size-4" />
-                            </Button>
+                                        <div className="order-first flex items-center justify-between gap-1 @xl:order-none @xl:justify-end">
+                                            <div className="flex items-center gap-1">
+                                                <Button
+                                                    onClick={() => table.setPageIndex(0)}
+                                                    disabled={!table.getCanPreviousPage()}
+                                                    variant="flat"
+                                                    isIcon
+                                                    className={navButtonClass}
+                                                    title="İlk sayfa"
+                                                    aria-label="İlk sayfa"
+                                                >
+                                                    <ChevronDoubleLeftIcon className="size-4" />
+                                                </Button>
+                                                <Button
+                                                    onClick={() => table.previousPage()}
+                                                    disabled={!table.getCanPreviousPage()}
+                                                    variant="flat"
+                                                    isIcon
+                                                    className={navButtonClass}
+                                                    title="Önceki sayfa"
+                                                    aria-label="Önceki sayfa"
+                                                >
+                                                    <ChevronLeftIcon className="size-4" />
+                                                </Button>
+                                            </div>
 
-                            <span className="flex items-center gap-1 px-3 text-sm text-gray-700 dark:text-gray-300">
-                                <span>Sayfa</span>
-                                <strong>
-                                    {table.getState().pagination.pageIndex + 1} / {table.getPageCount()}
-                                </strong>
-                            </span>
+                                            <span className="flex items-center gap-1 whitespace-nowrap px-2 text-sm text-gray-700 dark:text-gray-300 @xl:px-3">
+                                                <span>Sayfa</span>
+                                                <strong className="tabular-nums">
+                                                    {pageIndex + 1} / {pageCount}
+                                                </strong>
+                                            </span>
 
-                            <Button
-                                onClick={() => table.nextPage()}
-                                disabled={!table.getCanNextPage()}
-                                variant="flat"
-                                isIcon
-                                className="size-8 rounded-full"
-                                title="Sonraki sayfa"
-                            >
-                                <ChevronRightIcon className="size-4" />
-                            </Button>
-                            <Button
-                                onClick={() => table.setPageIndex(table.getPageCount() - 1)}
-                                disabled={!table.getCanNextPage()}
-                                variant="flat"
-                                isIcon
-                                className="size-8 rounded-full"
-                                title="Son sayfa"
-                            >
-                                <ChevronDoubleRightIcon className="size-4" />
-                            </Button>
-                        </div>
-                        </div>
+                                            <div className="flex items-center gap-1">
+                                                <Button
+                                                    onClick={() => table.nextPage()}
+                                                    disabled={!table.getCanNextPage()}
+                                                    variant="flat"
+                                                    isIcon
+                                                    className={navButtonClass}
+                                                    title="Sonraki sayfa"
+                                                    aria-label="Sonraki sayfa"
+                                                >
+                                                    <ChevronRightIcon className="size-4" />
+                                                </Button>
+                                                <Button
+                                                    onClick={() => table.setPageIndex(table.getPageCount() - 1)}
+                                                    disabled={!table.getCanNextPage()}
+                                                    variant="flat"
+                                                    isIcon
+                                                    className={navButtonClass}
+                                                    title="Son sayfa"
+                                                    aria-label="Son sayfa"
+                                                >
+                                                    <ChevronDoubleRightIcon className="size-4" />
+                                                </Button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            );
+                        })()}
                     </div>
                 )}
             </Card>
@@ -2913,6 +3044,16 @@ function DataTableInner<T extends Record<string, any>>({
                     onPinLeft={handlePinLeftFromMenu}
                     onPinRight={handlePinRightFromMenu}
                     onClose={closeHeaderContextMenu}
+                />
+            ) : null}
+
+            {rowMenu ? (
+                <ContextMenu
+                    x={rowMenu.x}
+                    y={rowMenu.y}
+                    items={rowMenu.items}
+                    onClose={closeRowMenu}
+                    ariaLabel="Satır menüsü"
                 />
             ) : null}
 

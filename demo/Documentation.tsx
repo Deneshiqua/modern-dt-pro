@@ -1082,6 +1082,7 @@ const SETTINGS_PROPS: PropRow[] = [
 
 const MISC_PROPS: PropRow[] = [
   { name: "onRowDoubleClick", type: "(row: T, event) => void", def: "—", desc: "Veri satırına çift tıklanınca. Grup/toplam satırlarında ve buton, link, checkbox gibi öğelerde çalışmaz." },
+  { name: "rowContextMenu", type: "boolean | (context) => DataTableContextMenuItem[] | false | null", def: "—", desc: "Veri satırında sağ tık menüsü. true: Hücreyi kopyala, Satırı kopyala, Seç/Seçimi kaldır. Fonksiyon: context.defaultItems'ı koruyup ekleme yapabilir ya da tamamen kendi öğelerini döndürebilir; false/null/boş dizi tarayıcı menüsünü bırakır. context: row, index, columnId, value, displayValue, selectedRows, isSelected, event. Öğe: label, icon, shortcut, disabled, danger, checked, items (alt menü), onSelect; ayırıcı için { type: \"separator\" }." },
   { name: "rowClassName", type: "string | (row: T, index) => string | undefined", def: "—", desc: "Veri satırının <tr> sınıfı. Fonksiyonla satıra göre koşullu sınıf." },
   { name: "rowStyle", type: "CSSProperties | (row: T, index) => CSSProperties | undefined", def: "—", desc: "Veri satırının <tr> stili. Fonksiyonla satıra göre koşullu stil." },
   { name: "sqlQuery", type: "string", def: "—", desc: "Toolbar'da SQL gösterimi ve kopyalama." },

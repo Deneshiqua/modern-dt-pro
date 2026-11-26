@@ -495,6 +495,17 @@ export type DataTableProps<T> = {
    * Satirdaki dugme, link, input gibi etkilesimli ogelerden gelen cift tiklamalar yok sayilir.
    */
   onRowDoubleClick?: (row: T, event: ReactMouseEvent<HTMLTableRowElement>) => void;
+  /**
+   * Veri satirinda sag tik menusu (grup ve toplam satirlarinda calismaz). Varsayilan: kapali.
+   * - `true`: varsayilan ogeler (Hucreyi kopyala, Satiri kopyala, secim acikken Sec / Secimi kaldir).
+   * - Fonksiyon: gosterilecek ogeleri dondurur. `context.defaultItems` ile varsayilanlar korunabilir,
+   *   yeniden siralanabilir veya tamamen degistirilebilir. `false`, `null` ya da bos dizi donerse
+   *   o satirda tarayicinin kendi menusu acilir.
+   * Satirdaki dugme, link, input gibi etkilesimli ogelerde tarayici menusu korunur.
+   */
+  rowContextMenu?:
+    | boolean
+    | ((context: DataTableRowContextMenuContext<T>) => DataTableContextMenuItem[] | false | null | undefined);
   /** Veri satirinin `<tr>` sinifi. Fonksiyon verilirse satir verisi ve kaynak dizideki sirasi ile cagrilir. */
   rowClassName?: string | ((row: T, index: number) => string | undefined);
   /** Veri satirinin `<tr>` stili. Fonksiyon verilirse satir verisi ve kaynak dizideki sirasi ile cagrilir. */
@@ -521,6 +532,48 @@ export type DataTableProps<T> = {
   onDataImport?: (rows: Record<string, unknown>[]) => void;
   onNotify?: NotifyFn;
   toolbarExtra?: ReactNode;
+};
+
+/** Baglam menusu ogesi. `type: "separator"` ayirici cizgi cizer. */
+export type DataTableContextMenuItem =
+  | {
+      type?: "item";
+      /** React anahtari; verilmezse label kullanilir. */
+      key?: string;
+      label: string;
+      icon?: ReactNode;
+      /** Sagda soluk gosterilen kisayol metni, ornegin "Ctrl+C". Sadece gorsel. */
+      shortcut?: string;
+      /** Secili secenek isareti. */
+      checked?: boolean;
+      disabled?: boolean;
+      /** Kirmizi (tehlikeli islem) gorunumu. */
+      danger?: boolean;
+      /** Verilirse oge alt menu acar. */
+      items?: DataTableContextMenuItem[];
+      onSelect?: () => void;
+    }
+  | { type: "separator"; key?: string };
+
+/** `rowContextMenu` fonksiyonuna verilen bilgiler. */
+export type DataTableRowContextMenuContext<T> = {
+  /** Sag tiklanan satirin verisi. */
+  row: T;
+  /** Satirin kaynak dizideki sirasi. */
+  index: number;
+  /** Sag tiklanan hucrenin kolon kimligi; secim kolonunda null. */
+  columnId: string | null;
+  /** Sag tiklanan hucrenin ham degeri. */
+  value: unknown;
+  /** Hucrenin ekranda gorunen metni (valueMappers ve bicimlendirme uygulanmis). */
+  displayValue: string;
+  /** Su an secili satirlar (secim kapaliysa bos). */
+  selectedRows: T[];
+  /** Satir secili mi. */
+  isSelected: boolean;
+  /** Tablonun varsayilan menu ogeleri. */
+  defaultItems: DataTableContextMenuItem[];
+  event: ReactMouseEvent<HTMLTableRowElement>;
 };
 
 export type SelectionActionVariant = "primary" | "danger" | "neutral";

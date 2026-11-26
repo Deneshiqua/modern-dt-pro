@@ -22,6 +22,7 @@ function buildPlaygroundCode(options: {
   title: string;
   sql: boolean;
   doubleClick: boolean;
+  contextMenu: boolean;
   rowStyling: boolean;
   settingsPanel: boolean;
 }) {
@@ -52,6 +53,15 @@ function buildPlaygroundCode(options: {
   if (options.settingsPanel) lines.push("  enableSettingsPanel", "  enableDataImport");
   if (options.doubleClick) {
     lines.push("  onRowDoubleClick={(row) => onNotify(\"success\", `${row.code} · ${row.name}`)}");
+  }
+  if (options.contextMenu) {
+    lines.push(
+      "  rowContextMenu={({ row, defaultItems }) => [",
+      "    ...defaultItems,",
+      '    { type: "separator" },',
+      "    { label: \"Detayı göster\", onSelect: () => onNotify(\"success\", `${row.code} · ${row.name}`) },",
+      "  ]}",
+    );
   }
   if (options.rowStyling) {
     lines.push(
@@ -90,11 +100,12 @@ export function Playground({ onNotify }: PlaygroundProps) {
   const [title, setTitle] = useState("Playground");
   const [sql, setSql] = useState(false);
   const [doubleClick, setDoubleClick] = useState(false);
+  const [contextMenu, setContextMenu] = useState(true);
   const [rowStyling, setRowStyling] = useState(false);
   const [settingsPanel, setSettingsPanel] = useState(true);
   const [selectedCount, setSelectedCount] = useState(0);
 
-  const code = buildPlaygroundCode({ title, sql, doubleClick, rowStyling, settingsPanel });
+  const code = buildPlaygroundCode({ title, sql, doubleClick, contextMenu, rowStyling, settingsPanel });
 
   const copyCode = async () => {
     try {
@@ -135,6 +146,9 @@ export function Playground({ onNotify }: PlaygroundProps) {
           <Chip active={doubleClick} onClick={() => setDoubleClick((value) => !value)}>
             Çift tıklama
           </Chip>
+          <Chip active={contextMenu} onClick={() => setContextMenu((value) => !value)}>
+            Sağ tık menüsü
+          </Chip>
           <Chip active={rowStyling} onClick={() => setRowStyling((value) => !value)}>
             Satır stili
           </Chip>
@@ -170,6 +184,13 @@ export function Playground({ onNotify }: PlaygroundProps) {
               valueMappers={VALUE_MAPPERS}
               sqlQuery={sql ? SAMPLE_SQL : undefined}
               onRowDoubleClick={doubleClick ? (row) => onNotify("success", `${row.code} · ${row.name}`) : undefined}
+              rowContextMenu={contextMenu
+                ? ({ row, defaultItems }) => [
+                  ...defaultItems,
+                  { type: "separator" },
+                  { label: "Detayı göster", onSelect: () => onNotify("success", `${row.code} · ${row.name}`) },
+                ]
+                : undefined}
               rowClassName={rowStyling ? playgroundRowClassName : undefined}
               rowStyle={rowStyling ? playgroundRowStyle : undefined}
               enableSettingsPanel={settingsPanel}

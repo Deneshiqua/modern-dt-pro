@@ -11,6 +11,7 @@ A feature-rich, type-safe React data table built on TanStack Table. It includes 
 - Pivot grid with expandable row/column hierarchies, subtotals, date breakdowns, cell colors, number formatting, conditional formatting, JSON data import, and shareable configuration
 - Table settings dialog: column chooser (show/hide, order, rename), conditional formatting (cell or whole row), number formatting, cell colors, shareable JSON configuration, and JSON data import
 - Row selection with bulk action hooks
+- Customizable right-click menu on rows (copy cell/row, select, your own items and submenus)
 - Excel and JSON exports from a single download menu
 - Global search and column visibility controls
 - Resizable columns, sticky headers, and compact row mode
@@ -492,6 +493,38 @@ setDataTableNotify((type, message) => toast[type](message));
 
 Alternatively, provide an `onNotify` callback to an individual table.
 
+## Row context menu
+
+Right-clicking a data row opens a menu when `rowContextMenu` is set. Group and total rows, and buttons, links and inputs inside a row, keep the browser menu.
+
+```tsx
+// Built-in items: Copy cell, Copy row (tab separated), Select / Deselect when row selection is on
+<DataTable data={rows} rowContextMenu />
+
+// Keep the defaults and add your own
+<DataTable
+  data={rows}
+  rowContextMenu={({ row, columnId, value, selectedRows, defaultItems }) => [
+    ...defaultItems,
+    { type: "separator" },
+    { label: "Open", icon: <EyeIcon />, shortcut: "Enter", onSelect: () => openOrder(row.id) },
+    {
+      label: "Set status",
+      items: STATUSES.map((status) => ({
+        label: status.label,
+        checked: row.status === status.value,
+        onSelect: () => updateStatus(row.id, status.value),
+      })),
+    },
+    { label: "Delete", danger: true, disabled: !row.canDelete, onSelect: () => remove(row.id) },
+  ]}
+/>
+```
+
+The function receives `row`, `index`, `columnId` (the right-clicked cell, `null` on the selection column), `value`, `displayValue`, `selectedRows`, `isSelected`, `defaultItems` and the mouse `event`. Return `false`, `null` or an empty array to fall back to the browser menu for that row.
+
+Items (`DataTableContextMenuItem`) accept `label`, `icon`, `shortcut` (display only), `disabled`, `danger`, `checked`, `items` (submenu) and `onSelect`; `{ type: "separator" }` draws a divider. The menu supports arrow keys, Home/End, Enter, Escape and right/left arrows for submenus.
+
 ## Common props
 
 - `data`: local row array; optional when `dataSource` is present
@@ -522,6 +555,7 @@ Alternatively, provide an `onNotify` callback to an individual table.
 - `itemLabel`: record label used in selection and pagination summaries
 - `toolbarExtra`: renders custom toolbar content
 - `onRowDoubleClick`: called with the row data when a data row is double-clicked (ignored on group/total rows and on buttons, links and checkboxes)
+- `rowContextMenu`: right-click menu on data rows (see [Row context menu](#row-context-menu))
 - `rowClassName` / `rowStyle`: class or inline style for data rows; pass a function `(row, index) => ...` for per-row values
 - `enableSettingsPanel` / `settings` / `defaultSettings` / `onSettingsChange`: table settings dialog (see [Table settings](#table-settings))
 - `enableDataImport` / `onDataImport`: "Veri" tab in the settings dialog

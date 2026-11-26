@@ -54,6 +54,8 @@ export type {
   SelectionAction,
   SelectionActionVariant,
   SelectionActionConfirm,
+  DataTableContextMenuItem,
+  DataTableRowContextMenuContext,
 } from "./types";
 
 export {
