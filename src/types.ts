@@ -160,6 +160,7 @@ export type DataTablePivotAggregate = "sum" | "avg" | "count" | "min" | "max";
 
 /** Pivot arac cubugundaki, Tablo Gorunumu'nden gizlenip gosterilebilen dugmeler. */
 export type DataTablePivotToolbarButton =
+  | "view"
   | "data"
   | "configuration"
   | "fieldChooser"

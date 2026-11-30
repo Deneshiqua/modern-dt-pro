@@ -9,7 +9,7 @@ A feature-rich, type-safe React data table built on TanStack Table. It includes 
 - Column sorting, text filters, and faceted value filters
 - Drag-and-drop grouping with configurable aggregations
 - Pivot grid with expandable row/column hierarchies, subtotals, date breakdowns, cell colors, number formatting, conditional formatting, JSON data import, and shareable configuration
-- Table settings dialog: column chooser (show/hide, order, rename), conditional formatting (cell or whole row), number formatting, cell colors, shareable JSON configuration, and JSON data import
+- Table settings dialog: view/features switches (same as the Tablo Görünümü menu), column chooser (show/hide, order, rename), conditional formatting (cell or whole row), number formatting, cell colors, shareable JSON configuration, and JSON data import
 - Row selection with bulk action hooks
 - Customizable right-click menu on rows (copy cell/row, select, your own items and submenus)
 - Excel and JSON exports from a single download menu
@@ -288,6 +288,7 @@ The Data and Configuration dialogs use a bundled `monaco-editor` (no CDN) with s
 
 `enableSettingsPanel` adds a settings dialog to the toolbar with the same tabs as the pivot settings, adapted to a flat table:
 
+- **Görünüm**: the same appearance and feature switches as the toolbar **Tablo Görünümü** menu (full screen, dense rows, column borders, sticky header, virtualization, fit columns, title, selection, sorting, filters, column picker/resize, grouping, Excel/JSON export, search). Changes stay in sync with the menu.
 - **Alan Seçici**: show/hide, reorder (drag or arrows) and rename columns. Shares visibility with the toolbar column picker.
 - **Koşullu Biçimlendirme**: rules such as `total >= 2000`; each rule paints the cell or the whole row and can be limited to data rows or group/total rows.
 - **Sayı Biçimi**: default format for numeric columns plus per-column overrides (decimals, separators, currency, percent, alignment).
@@ -315,7 +316,7 @@ const [settings, setSettings] = useState<DataTableSettings>({
 />
 ```
 
-Use `defaultSettings` instead of `settings` for uncontrolled use; with `stateStorageKey` the settings are saved to `localStorage`. `settingsTabs={{ data: false }}` hides individual tabs.
+Use `defaultSettings` instead of `settings` for uncontrolled use; with `stateStorageKey` the settings are saved to `localStorage`. `settingsTabs={{ data: false }}` or `settingsTabs={{ view: false }}` hides individual tabs. The Görünüm tab is for flat tables only; pivot keeps it off by default (`defaultPivotToolbar.view`).
 
 ## Value mapping
 

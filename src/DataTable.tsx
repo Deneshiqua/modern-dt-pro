@@ -3068,6 +3068,8 @@ function DataTableInner<T extends Record<string, any>>({
                     naturalOrder={dataColumnIds}
                     settings={dialogSettings}
                     onSettingsChange={updateTableSettings}
+                    viewSettings={viewSettings}
+                    onViewSettingsChange={handleViewSettingsChange}
                     currentData={effectiveData as readonly Record<string, unknown>[]}
                     onDataImport={enableDataImport && !hasDataSource ? handleDataImport : undefined}
                     onNotify={(type, message) => notify(type, message, onNotify)}

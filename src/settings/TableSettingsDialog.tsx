@@ -12,7 +12,9 @@ import { PivotSettingsDialog, TabCount, TabDot, type PivotSettingsSection } from
 import { hasPivotCellStyles, pivotColorStyle } from "../pivot/pivotCellStyles";
 import { describePivotNumberFormat, hasPivotNumberFormat } from "../pivot/pivotNumberFormat";
 import { SETTINGS_TERMS } from "../pivot/settingsTerms";
+import type { TableViewSettings } from "../components/TableViewMenu";
 import { TableColumnsPanel, type TableColumnsPanelColumn } from "./TableColumnsPanel";
+import { TableViewSettingsPanel } from "./TableViewSettingsPanel";
 import {
   buildTableSettingsSchema,
   byColumn,
@@ -65,6 +67,8 @@ export function TableSettingsDialog({
   naturalOrder,
   settings,
   onSettingsChange,
+  viewSettings,
+  onViewSettingsChange,
   currentData,
   onDataImport,
   onNotify,
@@ -81,6 +85,9 @@ export function TableSettingsDialog({
   naturalOrder: string[];
   settings: DataTableSettings;
   onSettingsChange: (settings: DataTableSettings) => void;
+  /** Tablo Gorunumu / Ozellikler switch'leri */
+  viewSettings: TableViewSettings;
+  onViewSettingsChange: (patch: Partial<TableViewSettings>) => void;
   currentData: readonly Record<string, unknown>[];
   /** Verilirse "Veri" sekmesi gosterilir. */
   onDataImport?: (rows: Record<string, unknown>[]) => void;
@@ -124,7 +131,30 @@ export function TableSettingsDialog({
     + (settings.hiddenColumns?.length ?? 0)
     + Object.keys(settings.columnLabels ?? {}).length;
 
+  const enabledFeatureCount =
+    Number(viewSettings.showTitle) +
+    Number(viewSettings.rowSelection) +
+    Number(viewSettings.sorting) +
+    Number(viewSettings.columnFilter) +
+    Number(viewSettings.columnHeaderFilter) +
+    Number(viewSettings.columnPicker) +
+    Number(viewSettings.columnResizing) +
+    Number(viewSettings.grouping) +
+    Number(viewSettings.excelExport) +
+    Number(viewSettings.jsonExport) +
+    Number(viewSettings.search);
+
   const sections: PivotSettingsSection[] = [
+    {
+      id: "view" as const,
+      badge: <TabCount count={enabledFeatureCount} />,
+      content: (
+        <TableViewSettingsPanel
+          settings={viewSettings}
+          onChange={onViewSettingsChange}
+        />
+      ),
+    },
     {
       id: "fieldChooser" as const,
       badge: columnChanges > 0 ? <TabDot /> : null,

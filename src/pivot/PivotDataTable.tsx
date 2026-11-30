@@ -116,6 +116,8 @@ export function PivotDataTable<T extends Record<string, any>>({
         showTitle: defaultViewSettings?.showTitle ?? false,
         fieldPanel: defaultPivotFieldPanel,
         toolbar: {
+          // Gorunum sekmesi normal tabloya ozel; pivotta gosterilmez
+          view: defaultPivotToolbar?.view ?? false,
           data: defaultPivotToolbar?.data ?? true,
           configuration: defaultPivotToolbar?.configuration ?? true,
           fieldChooser: defaultPivotToolbar?.fieldChooser ?? true,

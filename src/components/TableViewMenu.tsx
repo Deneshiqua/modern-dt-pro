@@ -35,7 +35,11 @@ type TableViewMenuProps = {
   onChange: (patch: Partial<TableViewSettings>) => void;
 };
 
-const APPEARANCE_SWITCHES: { key: keyof TableViewSettings; label: string }[] = [
+/** Tablo Gorunumu menusü ve Tablo Ayarlari > Gorunum sekmesi ortak listeler */
+export const TABLE_VIEW_APPEARANCE_SWITCHES: {
+  key: keyof TableViewSettings;
+  label: string;
+}[] = [
   { key: "fullScreen", label: "Tam Ekran" },
   { key: "rowDense", label: "Satırları Sıkıştır" },
   { key: "columnBorders", label: "Kolon Çizgileri" },
@@ -44,7 +48,10 @@ const APPEARANCE_SWITCHES: { key: keyof TableViewSettings; label: string }[] = [
   { key: "fitColumns", label: "Kolonları Sığdır" },
 ];
 
-const FEATURE_SWITCHES: { key: keyof TableViewSettings; label: string }[] = [
+export const TABLE_VIEW_FEATURE_SWITCHES: {
+  key: keyof TableViewSettings;
+  label: string;
+}[] = [
   { key: "showTitle", label: "Tablo başlığı" },
   { key: "rowSelection", label: "Satır seçimi" },
   { key: "sorting", label: "Kolon sıralama" },
@@ -88,7 +95,7 @@ export function TableViewMenu({ settings, onChange }: TableViewMenuProps) {
             Tablo Görünümü
           </h3>
           <div className="dark:text-dark-100 mt-3 mb-3 flex max-h-[min(28rem,70vh)] flex-col items-start space-y-2 overflow-y-auto px-3 text-gray-600">
-            {APPEARANCE_SWITCHES.map((item) => (
+            {TABLE_VIEW_APPEARANCE_SWITCHES.map((item) => (
               <Switch
                 key={item.key}
                 label={item.label}
@@ -104,7 +111,7 @@ export function TableViewMenu({ settings, onChange }: TableViewMenuProps) {
               <hr className="dark:border-dark-500 flex-1 border-gray-300" />
             </div>
 
-            {FEATURE_SWITCHES.map((item) => (
+            {TABLE_VIEW_FEATURE_SWITCHES.map((item) => (
               <Fragment key={item.key}>
                 <Switch
                   label={item.label}

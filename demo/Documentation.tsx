@@ -641,13 +641,21 @@ const [pivot, setPivot] = useState<DataTablePivotConfig<Sale>>({
         <p>
           Toolbar'daki ayar butonu <strong>Tablo Görünümü</strong> menüsünü açar.
           Görünüm: Tam Ekran, Satırları Sıkıştır, Kolon Çizgileri, Başlığı Sabitle,
-          Sanal kaydırma.
+          Sanal kaydırma, Kolonları Sığdır.
           Özellikler: Satır seçimi, Kolon sıralama, Kolon filtresi, Kolon başlık
           filtresi, Kolon seçici, Kolon genişliği, Gruplama, Grupları Genişlet,
           Excel indir, JSON indir, Arama, Tablo başlığı.
         </p>
+        <p>
+          Aynı anahtarlar <strong>Tablo Ayarları</strong> penceresinin{" "}
+          <strong>Görünüm</strong> sekmesinde de vardır (
+          <code className="docs-code-inline">enableSettingsPanel</code>). Menü ve
+          sekme aynı state'i paylaşır; birinde yapılan değişiklik diğerine yansır.
+          Pivot modunda Görünüm sekmesi varsayılan olarak kapalıdır.
+        </p>
         <CodeBlock>{`<DataTable
   data={rows}
+  enableSettingsPanel
   defaultViewSettings={{
     rowDense: true,
     columnBorders: true,
@@ -658,6 +666,8 @@ const [pivot, setPivot] = useState<DataTablePivotConfig<Sale>>({
         <p>
           Menüyü gizlemek için{" "}
           <code className="docs-code-inline">{"enableTableViewMenu={false}"}</code>.
+          Görünüm sekmesini gizlemek için{" "}
+          <code className="docs-code-inline">{"settingsTabs={{ view: false }}"}</code>.
         </p>
       </section>
 
@@ -980,7 +990,11 @@ const FEATURES = [
   },
   {
     title: "Tablo görünümü",
-    desc: "Toolbar menüsünden tam ekran, sıkışık satır, kolon çizgileri, sanal kaydırma ve sabit başlık.",
+    desc: "Toolbar menüsü ve Tablo Ayarları > Görünüm sekmesinden tam ekran, sıkışık satır, kolon çizgileri, sanal kaydırma, sabit başlık ve özellik anahtarları.",
+  },
+  {
+    title: "Tablo ayarları",
+    desc: "Görünüm, Alan Seçici, koşullu biçimlendirme, sayı biçimi, hücre renkleri, yapılandırma JSON ve Veri sekmesi.",
   },
   {
     title: "Kaydırma",
@@ -1071,11 +1085,11 @@ const PAGINATION_PROPS: PropRow[] = [
 ];
 
 const SETTINGS_PROPS: PropRow[] = [
-  { name: "enableSettingsPanel", type: "boolean", def: "false", desc: "Toolbar'da Tablo Ayarları penceresi: Alan Seçici, Koşullu Biçimlendirme, Sayı Biçimi, Hücre Renkleri, Yapılandırma, Veri." },
+  { name: "enableSettingsPanel", type: "boolean", def: "false", desc: "Toolbar'da Tablo Ayarları penceresi: Görünüm, Alan Seçici, Koşullu Biçimlendirme, Sayı Biçimi, Hücre Renkleri, Yapılandırma, Veri." },
   { name: "settings", type: "DataTableSettings", def: "—", desc: "Kontrollü ayarlar: columnOrder, hiddenColumns, grouping, columnLabels, numberFormat, columnNumberFormats, cellStyles, columnCellStyles, conditions." },
   { name: "defaultSettings", type: "DataTableSettings", def: "—", desc: "Kontrolsüz kullanımda başlangıç ayarları. stateStorageKey verilirse ayarlar localStorage'da saklanır." },
   { name: "onSettingsChange", type: "(settings) => void", def: "—", desc: "Ayarlar değişince (pencereden ya da toolbar kolon seçicisinden)." },
-  { name: "settingsTabs", type: "Partial<Record<tab, boolean>>", def: "hepsi açık", desc: "Gösterilecek sekmeler, ör. { data: false }." },
+  { name: "settingsTabs", type: "Partial<Record<tab, boolean>>", def: "hepsi açık", desc: "Gösterilecek sekmeler, ör. { data: false } veya { view: false }." },
   { name: "enableDataImport", type: "boolean", def: "false", desc: "Veri sekmesi: JSON listesi yapıştır/yükle, tablo bu veriyle yeniden oluşur. dataSource ile çalışmaz." },
   { name: "onDataImport", type: "(rows) => void", def: "—", desc: "Veri sekmesinden yeni veri yüklenince." },
 ];
@@ -1114,7 +1128,7 @@ const PIVOT_PROPS: PropRow[] = [
   { name: "defaultPivotFieldPanel", type: "boolean", def: "false", desc: "Alan paneli başlangıçta açık mı." },
   { name: "enablePivotDataImport", type: "boolean", def: "false", desc: "Pivot Ayarları'nda Veri sekmesi (mevcut veriyi görme ve JSON yükleme)." },
   { name: "onPivotDataImport", type: "(rows) => void", def: "—", desc: "Veri düğmesiyle yeni liste yüklenince çağrılır." },
-  { name: "defaultPivotToolbar", type: "DataTablePivotToolbar", def: "hepsi görünür", desc: "Pivot Ayarları sekmelerinin başlangıç görünürlüğü: data, configuration, fieldChooser, cellStyles, numberFormat, conditions." },
+  { name: "defaultPivotToolbar", type: "DataTablePivotToolbar", def: "hepsi görünür (view kapalı)", desc: "Pivot Ayarları sekmelerinin başlangıç görünürlüğü: view (varsayılan false), data, configuration, fieldChooser, cellStyles, numberFormat, conditions." },
 ];
 
 const HELPER_PROPS: PropRow[] = [
@@ -1154,7 +1168,9 @@ const TYPE_ROWS: PropRow[] = [
   { name: "DataTableHeaderTemplate<T>", type: "(HeaderContext<T, unknown>) => ReactNode", def: "—", desc: "Başlık renderer tipi." },
   { name: "DataTableAggregate<T>", type: '"sum" | "avg" | "count" | AggregationFn<T>', def: "—", desc: "Kolon aggregate tanımı." },
   { name: "DataTableTemplateMap<T, TTemplate>", type: "Partial<Record<keyof T, TTemplate>>", def: "—", desc: "Kolon id → template eşlemesi." },
-  { name: "TableViewSettings", type: "object", def: "—", desc: "Görünüm ve özellik anahtarları (tam ekran, sanal kaydırma, sıralama, filtre, export, arama vb.)." },
+  { name: "TableViewSettings", type: "object", def: "—", desc: "Görünüm ve özellik anahtarları (tam ekran, sanal kaydırma, sıralama, filtre, export, arama vb.). Tablo Ayarları > Görünüm ve Tablo Görünümü menüsü ortak kullanır." },
+  { name: "TABLE_VIEW_APPEARANCE_SWITCHES", type: "array", def: "—", desc: "Görünüm anahtar listesi (etiketlerle). Menü ve Görünüm sekmesi bunu paylaşır." },
+  { name: "TABLE_VIEW_FEATURE_SWITCHES", type: "array", def: "—", desc: "Özellik anahtar listesi (etiketlerle). Menü ve Görünüm sekmesi bunu paylaşır." },
   { name: "DataTableType", type: '"server" | "portal" | null', def: "—", desc: "Tablo çalışma kipi." },
   { name: "TextFilterOperator", type: "union", def: "—", desc: "contains | notContains | startsWith | endsWith | equals | notEquals." },
   { name: "ColumnFilterValue", type: "object", def: "—", desc: "facetValues ve textFilter." },

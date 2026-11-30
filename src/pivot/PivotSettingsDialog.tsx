@@ -16,6 +16,7 @@ export type PivotSettingsTab = DataTablePivotToolbarButton;
 
 /** Sekmelerin goruntulenme sirasi (pencere ve Tablo Gorunumu anahtarlari bu sirayi kullanir). */
 export const PIVOT_SETTINGS_TABS: { id: PivotSettingsTab; label: string }[] = [
+  { id: "view", label: "Görünüm" },
   { id: "fieldChooser", label: "Alan Seçici" },
   { id: "conditions", label: "Koşullu Biçimlendirme" },
   { id: "numberFormat", label: "Sayı Biçimi" },

@@ -100,6 +100,10 @@ export type {
 } from "./data-source/remoteGroups";
 
 export type { TableViewSettings } from "./components/TableViewMenu";
+export {
+  TABLE_VIEW_APPEARANCE_SWITCHES,
+  TABLE_VIEW_FEATURE_SWITCHES,
+} from "./components/TableViewMenu";
 
 export {
   BLANK_FILTER_ID,
