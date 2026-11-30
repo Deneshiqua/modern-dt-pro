@@ -9,7 +9,9 @@ import type {
   DataTablePivotConditionOperator,
   DataTablePivotNumberFormat,
   DataTableSettings,
+  TableViewSettings,
 } from "../types";
+import { TABLE_VIEW_SETTING_KEYS } from "../types";
 import { cleanPivotCellStyles, hasPivotCellStyles, pivotColorStyle } from "../pivot/pivotCellStyles";
 import { contrastTextColor, matchesPivotCondition } from "../pivot/pivotConditions";
 import type { ConditionsPanelCondition } from "../pivot/PivotConditionsDialog";
@@ -185,6 +187,18 @@ export const isNumberFormatSet = (format: DataTablePivotNumberFormat | undefined
 // ----------------------------------------------------------------------
 // Paylasilabilir JSON
 
+/** Gorunum anahtarlarindan yalnizca boolean olanlari alir. */
+export function pickTableViewSettings(
+  value: Partial<TableViewSettings> | undefined,
+): Partial<TableViewSettings> | undefined {
+  if (!value) return undefined;
+  const picked: Partial<TableViewSettings> = {};
+  TABLE_VIEW_SETTING_KEYS.forEach((key) => {
+    if (typeof value[key] === "boolean") picked[key] = value[key];
+  });
+  return Object.keys(picked).length > 0 ? picked : undefined;
+}
+
 /** Bos alanlari ve kural kimliklerini atar; Yapilandirma sekmesindeki JSON budur. */
 export function toShareableTableSettings(settings: DataTableSettings): DataTableSettings {
   const shareable: DataTableSettings = {};
@@ -203,6 +217,8 @@ export function toShareableTableSettings(settings: DataTableSettings): DataTable
   if (settings.conditions?.length) {
     shareable.conditions = settings.conditions.map(({ id: _id, ...rule }) => rule as DataTableCondition);
   }
+  const view = pickTableViewSettings(settings.view);
+  if (view) shareable.view = view;
   return shareable;
 }
 
@@ -221,7 +237,31 @@ const SETTINGS_KEYS = [
   "cellStyles",
   "columnCellStyles",
   "conditions",
+  "view",
 ] as const;
+
+const VIEW_KEY_SET = new Set<string>(TABLE_VIEW_SETTING_KEYS);
+
+function readViewSettings(value: unknown, errors: string[]): Partial<TableViewSettings> | undefined {
+  if (value === undefined) return undefined;
+  if (!isPlainObject(value)) {
+    errors.push('"view" nesne olmalı, ör. { "rowDense": true, "search": false }.');
+    return undefined;
+  }
+  const view: Partial<TableViewSettings> = {};
+  Object.entries(value).forEach(([key, item]) => {
+    if (!VIEW_KEY_SET.has(key)) {
+      errors.push(`"view.${key}" tanınmayan görünüm ayarı. Geçerli: ${TABLE_VIEW_SETTING_KEYS.join(", ")}.`);
+      return;
+    }
+    if (typeof item !== "boolean") {
+      errors.push(`"view.${key}" boolean olmalı.`);
+      return;
+    }
+    view[key as keyof TableViewSettings] = item;
+  });
+  return Object.keys(view).length > 0 ? view : undefined;
+}
 
 function readStringMap(value: unknown, path: string, errors: string[]): Record<string, string> | undefined {
   if (value === undefined) return undefined;
@@ -345,6 +385,7 @@ export function parseTableSettingsJson(text: string): TableSettingsParseResult {
     cellStyles: readCellStyles(parsed.cellStyles, "cellStyles", errors),
     columnCellStyles: readPerColumn(parsed.columnCellStyles, "columnCellStyles", errors, readCellStyles),
     conditions: readConditions(parsed.conditions, errors),
+    view: readViewSettings(parsed.view, errors),
   };
   (Object.keys(settings) as (keyof DataTableSettings)[]).forEach((key) => {
     if (settings[key] === undefined) delete settings[key];
@@ -414,6 +455,14 @@ export function buildTableSettingsSchema(columnIds: string[]) {
             format: CONDITION_FORMAT_SCHEMA,
           },
         },
+      },
+      view: {
+        type: "object",
+        description: "Tablo Görünümü ve Özellikler (Tam Ekran, satır seçimi, arama vb.)",
+        additionalProperties: false,
+        properties: Object.fromEntries(
+          TABLE_VIEW_SETTING_KEYS.map((key) => [key, { type: "boolean" }]),
+        ),
       },
     },
   };

@@ -290,6 +290,53 @@ export type DataTableCondition = {
 };
 
 /**
+ * Tablo Gorunumu menusu ve Tablo Ayarlari > Gorunum sekmesindeki switch'ler.
+ * Yapilandirma JSON'undaki `view` alani da bu tiptedir.
+ */
+export type TableViewSettings = {
+  fullScreen: boolean;
+  rowDense: boolean;
+  columnBorders: boolean;
+  stickyHeader: boolean;
+  rowSelection: boolean;
+  sorting: boolean;
+  columnFilter: boolean;
+  columnHeaderFilter: boolean;
+  columnPicker: boolean;
+  grouping: boolean;
+  expandGroups: boolean;
+  excelExport: boolean;
+  jsonExport: boolean;
+  search: boolean;
+  showTitle: boolean;
+  virtualization: boolean;
+  columnResizing: boolean;
+  fitColumns: boolean;
+};
+
+/** Yapilandirma JSON / DataTableSettings.view icin bilinen gorunum anahtarlari. */
+export const TABLE_VIEW_SETTING_KEYS = [
+  "fullScreen",
+  "rowDense",
+  "columnBorders",
+  "stickyHeader",
+  "rowSelection",
+  "sorting",
+  "columnFilter",
+  "columnHeaderFilter",
+  "columnPicker",
+  "grouping",
+  "expandGroups",
+  "excelExport",
+  "jsonExport",
+  "search",
+  "showTitle",
+  "virtualization",
+  "columnResizing",
+  "fitColumns",
+] as const satisfies readonly (keyof TableViewSettings)[];
+
+/**
  * Tablo Ayarlari penceresinde duzenlenen ve Yapilandirma sekmesinde JSON olarak paylasilan ayarlar.
  * Kolon kimlikleri veri alan adlaridir.
  */
@@ -315,6 +362,11 @@ export type DataTableSettings = {
   columnCellStyles?: Record<string, DataTablePivotCellStyles>;
   /** Kosullu bicimlendirme kurallari; listedeki sirayla uygulanir. */
   conditions?: DataTableCondition[];
+  /**
+   * Tablo Gorunumu / Ozellikler. Toolbar menusu ve Gorunum sekmesiyle ortak;
+   * Yapilandirma ozet/JSON'una dahil edilir.
+   */
+  view?: Partial<TableViewSettings>;
 };
 
 export type DataTablePivotConfig<T = Record<string, unknown>> = {

@@ -20,6 +20,7 @@ export type {
   DataTablePivotConditionOperator,
   DataTableSettings,
   DataTableSettingsTab,
+  TableViewSettings,
   DataTableCondition,
   DataTableType,
   DataTableFilterOperator,
@@ -99,7 +100,7 @@ export type {
   RemoteGroupMetadata,
 } from "./data-source/remoteGroups";
 
-export type { TableViewSettings } from "./components/TableViewMenu";
+export { TABLE_VIEW_SETTING_KEYS } from "./types";
 export {
   TABLE_VIEW_APPEARANCE_SWITCHES,
   TABLE_VIEW_FEATURE_SWITCHES,

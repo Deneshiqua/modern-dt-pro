@@ -2,8 +2,8 @@ import { Switch } from "../ui/Switch";
 import {
   TABLE_VIEW_APPEARANCE_SWITCHES,
   TABLE_VIEW_FEATURE_SWITCHES,
-  type TableViewSettings,
 } from "../components/TableViewMenu";
+import type { TableViewSettings } from "../types";
 
 type TableViewSettingsPanelProps = {
   settings: TableViewSettings;

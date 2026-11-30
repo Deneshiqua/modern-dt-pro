@@ -31,7 +31,7 @@ import { createPortal } from "react-dom";
 
 import { CollapsibleSearch } from "./components/CollapsibleSearch";
 import { TableColumnVisibility } from "./components/TableColumnVisibility";
-import { TableViewMenu, type TableViewSettings } from "./components/TableViewMenu";
+import { TableViewMenu } from "./components/TableViewMenu";
 import { ColumnHeaderContextMenu } from "./components/ColumnHeaderContextMenu";
 import { ContextMenu } from "./components/ContextMenu";
 import { ColumnResizeHandle } from "./components/ColumnResizeHandle";
@@ -56,6 +56,7 @@ import type {
     ExportMode,
     ExportOptions,
     ExportScope,
+    TableViewSettings,
 } from "./types";
 import {
     buildDataTableLoadOptions,
@@ -110,6 +111,7 @@ import { TableSettingsDialog } from "./settings/TableSettingsDialog";
 import {
     hasActiveTableConditions,
     loadPersistedTableSettings,
+    pickTableViewSettings,
     resolveColumnNumberFormat,
     resolveColumnOrder,
     resolveTableCellColor,
@@ -227,31 +229,39 @@ function DataTableInner<T extends Record<string, any>>({
         const initialSettings = controlledSettings ?? loadPersistedTableSettings(stateStorageKey) ?? defaultSettings;
         return initialSettings?.grouping ?? defaultGrouping;
     });
-    const [viewSettings, setViewSettings] = useState<TableViewSettings>(() => ({
-        fullScreen: defaultViewSettings?.fullScreen ?? false,
-        rowDense: defaultViewSettings?.rowDense ?? false,
-        columnBorders: defaultViewSettings?.columnBorders ?? true,
-        stickyHeader: defaultViewSettings?.stickyHeader ?? true,
-        rowSelection: enableRowSelection,
-        sorting: enableSorting,
-        columnFilter: enableColumnFilter,
-        columnHeaderFilter: enableColumnHeaderFilter,
-        columnPicker: enableColumnPicker,
-        grouping: enableGrouping,
-        expandGroups: defaultViewSettings?.expandGroups ?? true,
-        excelExport: enableExcelExport,
-        jsonExport: enableJsonExport,
-        search: enableSearch,
-        showTitle: defaultViewSettings?.showTitle ?? true,
-        virtualization: defaultViewSettings?.virtualization ?? enableVirtualization,
-        columnResizing: defaultViewSettings?.columnResizing ?? enableColumnResizing,
-        fitColumns: defaultViewSettings?.fitColumns ?? fitColumns,
-        ...loadPersistedViewSettings(stateStorageKey),
-    }));
-    // Tablo Ayarlari (Alan Secici, sayi bicimi, hucre renkleri, kosullar); kontrollu ya da kendi durumu
+    // Tablo Ayarlari (Alan Secici, sayi bicimi, hucre renkleri, kosullar, gorunum); kontrollu ya da kendi durumu
     const [internalSettings, setInternalSettings] = useState<DataTableSettings>(
         () => loadPersistedTableSettings(stateStorageKey) ?? defaultSettings ?? EMPTY_SETTINGS,
     );
+    const [viewSettings, setViewSettings] = useState<TableViewSettings>(() => {
+        const seededSettings =
+            controlledSettings
+            ?? loadPersistedTableSettings(stateStorageKey)
+            ?? defaultSettings;
+        return {
+            fullScreen: defaultViewSettings?.fullScreen ?? false,
+            rowDense: defaultViewSettings?.rowDense ?? false,
+            columnBorders: defaultViewSettings?.columnBorders ?? true,
+            stickyHeader: defaultViewSettings?.stickyHeader ?? true,
+            rowSelection: enableRowSelection,
+            sorting: enableSorting,
+            columnFilter: enableColumnFilter,
+            columnHeaderFilter: enableColumnHeaderFilter,
+            columnPicker: enableColumnPicker,
+            grouping: enableGrouping,
+            expandGroups: defaultViewSettings?.expandGroups ?? true,
+            excelExport: enableExcelExport,
+            jsonExport: enableJsonExport,
+            search: enableSearch,
+            showTitle: defaultViewSettings?.showTitle ?? true,
+            virtualization: defaultViewSettings?.virtualization ?? enableVirtualization,
+            columnResizing: defaultViewSettings?.columnResizing ?? enableColumnResizing,
+            fitColumns: defaultViewSettings?.fitColumns ?? fitColumns,
+            ...loadPersistedViewSettings(stateStorageKey),
+            // Yapilandirma / rapor JSON'daki view en son uygulanir
+            ...pickTableViewSettings(seededSettings?.view),
+        };
+    });
     const isSettingsControlled = controlledSettings !== undefined;
     const tableSettings = controlledSettings ?? internalSettings;
     // Ayarlar yalnizca kullanilan tablolarda guncellenir/saklanir; digerlerinin davranisi degismez
@@ -545,6 +555,10 @@ function DataTableInner<T extends Record<string, any>>({
     const handleViewSettingsChange = (patch: Partial<TableViewSettings>) => {
         const next = { ...viewSettings, ...patch };
         setViewSettings(next);
+        // Yapilandirma JSON / onSettingsChange ile paylasilsin
+        if (settingsActive) {
+            updateTableSettings({ ...tableSettingsRef.current, view: { ...next } });
+        }
 
         if (patch.grouping === false) {
             setGrouping(EMPTY_GROUPING);
@@ -593,6 +607,19 @@ function DataTableInner<T extends Record<string, any>>({
             setExpanded(true);
         }
     };
+
+    // Kontrollu settings.view veya JSON uygulamasi disaridan gelince switch'leri senkronla
+    const controlledViewKey = JSON.stringify(tableSettings.view ?? null);
+    const isFirstSettingsViewSyncRef = useRef(true);
+    useEffect(() => {
+        if (isFirstSettingsViewSyncRef.current) {
+            isFirstSettingsViewSyncRef.current = false;
+            return;
+        }
+        const view = pickTableViewSettings(tableSettings.view);
+        if (!view) return;
+        setViewSettings((current) => ({ ...current, ...view }));
+    }, [controlledViewKey, tableSettings.view]);
 
     // Drag & Drop handlers for columns to grouping area
     const handleDragOver = (e: DragEvent<HTMLDivElement>) => {

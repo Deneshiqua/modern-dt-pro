@@ -129,6 +129,29 @@ describe("yapilandirma JSON", () => {
     expect(conditions?.[0]).toMatchObject({ column: "total", operator: "gt", value: 100, target: "row" });
   });
 
+  it("view (Gorunum/Ozellikler) JSON'a yazilir ve okunur", () => {
+    const withView: DataTableSettings = {
+      ...settings,
+      view: { rowDense: true, search: false, showTitle: true },
+    };
+    const shareable = toShareableTableSettings(withView);
+    expect(shareable.view).toEqual({ rowDense: true, search: false, showTitle: true });
+    const parsed = parseTableSettingsJson(JSON.stringify(shareable));
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.settings.view).toEqual({ rowDense: true, search: false, showTitle: true });
+  });
+
+  it("gecersiz view alanlarini bildirir", () => {
+    const parsed = parseTableSettingsJson(JSON.stringify({
+      view: { rowDense: "yes", unknownFlag: true },
+    }));
+    expect(parsed.ok).toBe(false);
+    if (parsed.ok) return;
+    expect(parsed.errors.some((error) => error.includes("view.rowDense"))).toBe(true);
+    expect(parsed.errors.some((error) => error.includes("view.unknownFlag"))).toBe(true);
+  });
+
   it("hatali alanlari bildirir", () => {
     const parsed = parseTableSettingsJson(JSON.stringify({
       columnOrder: "total",

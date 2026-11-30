@@ -1,4 +1,4 @@
-import type { TableViewSettings } from "../components/TableViewMenu";
+import type { TableViewSettings } from "../types";
 
 const STORAGE_PREFIX = "modern-dt-pro:viewSettings:";
 

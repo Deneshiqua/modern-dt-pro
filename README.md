@@ -288,7 +288,7 @@ The Data and Configuration dialogs use a bundled `monaco-editor` (no CDN) with s
 
 `enableSettingsPanel` adds a settings dialog to the toolbar with the same tabs as the pivot settings, adapted to a flat table:
 
-- **Görünüm**: the same appearance and feature switches as the toolbar **Tablo Görünümü** menu (full screen, dense rows, column borders, sticky header, virtualization, fit columns, title, selection, sorting, filters, column picker/resize, grouping, Excel/JSON export, search). Changes stay in sync with the menu.
+- **Görünüm**: the same appearance and feature switches as the toolbar **Tablo Görünümü** menu (full screen, dense rows, column borders, sticky header, virtualization, fit columns, title, selection, sorting, filters, column picker/resize, grouping, Excel/JSON export, search). Changes stay in sync with the menu and are included in the Yapılandırma summary/JSON as `view`.
 - **Alan Seçici**: show/hide, reorder (drag or arrows) and rename columns. Shares visibility with the toolbar column picker.
 - **Koşullu Biçimlendirme**: rules such as `total >= 2000`; each rule paints the cell or the whole row and can be limited to data rows or group/total rows.
 - **Sayı Biçimi**: default format for numeric columns plus per-column overrides (decimals, separators, currency, percent, alignment).
@@ -317,6 +317,8 @@ const [settings, setSettings] = useState<DataTableSettings>({
 ```
 
 Use `defaultSettings` instead of `settings` for uncontrolled use; with `stateStorageKey` the settings are saved to `localStorage`. `settingsTabs={{ data: false }}` or `settingsTabs={{ view: false }}` hides individual tabs. The Görünüm tab is for flat tables only; pivot keeps it off by default (`defaultPivotToolbar.view`).
+
+The shareable JSON includes a `view` object, for example `{ "rowDense": true, "search": false }`. Applying that JSON (or passing `settings.view`) restores the switches.
 
 ## Value mapping
 

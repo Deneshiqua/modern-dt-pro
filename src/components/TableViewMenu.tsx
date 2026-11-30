@@ -9,26 +9,9 @@ import {
 } from "@headlessui/react";
 import { AdjustmentsHorizontalIcon } from "@heroicons/react/24/outline";
 
-export type TableViewSettings = {
-  fullScreen: boolean;
-  rowDense: boolean;
-  columnBorders: boolean;
-  stickyHeader: boolean;
-  rowSelection: boolean;
-  sorting: boolean;
-  columnFilter: boolean;
-  columnHeaderFilter: boolean;
-  columnPicker: boolean;
-  grouping: boolean;
-  expandGroups: boolean;
-  excelExport: boolean;
-  jsonExport: boolean;
-  search: boolean;
-  showTitle: boolean;
-  virtualization: boolean;
-  columnResizing: boolean;
-  fitColumns: boolean;
-};
+import type { TableViewSettings } from "../types";
+
+export type { TableViewSettings };
 
 type TableViewMenuProps = {
   settings: TableViewSettings;
