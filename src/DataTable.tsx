@@ -306,9 +306,19 @@ function DataTableInner<T extends Record<string, any>>({
         y: number;
         items: DataTableContextMenuItem[];
     } | null>(null);
-    const [expanded, setExpanded] = useState<ExpandedState>(
-        (defaultViewSettings?.expandGroups ?? true) ? true : {},
-    );
+    // expandGroups settings.view / defaultViewSettings ile ayni kaynaktan baslamali
+    const [expanded, setExpanded] = useState<ExpandedState>(() => {
+        const seededSettings =
+            controlledSettings
+            ?? loadPersistedTableSettings(stateStorageKey)
+            ?? defaultSettings;
+        const expandGroups =
+            pickTableViewSettings(seededSettings?.view)?.expandGroups
+            ?? loadPersistedViewSettings(stateStorageKey)?.expandGroups
+            ?? defaultViewSettings?.expandGroups
+            ?? true;
+        return expandGroups ? true : EMPTY_EXPANDED;
+    });
     const [internalRowSelection, setInternalRowSelection] = useState<RowSelectionState>({});
     const [columnSizing, setColumnSizing] = useState<ColumnSizingState>({});
     const [columnSizingCustomized, setColumnSizingCustomized] = useState(false);
@@ -619,6 +629,9 @@ function DataTableInner<T extends Record<string, any>>({
         const view = pickTableViewSettings(tableSettings.view);
         if (!view) return;
         setViewSettings((current) => ({ ...current, ...view }));
+        if (typeof view.expandGroups === "boolean") {
+            setExpanded(view.expandGroups ? true : EMPTY_EXPANDED);
+        }
     }, [controlledViewKey, tableSettings.view]);
 
     // Drag & Drop handlers for columns to grouping area
