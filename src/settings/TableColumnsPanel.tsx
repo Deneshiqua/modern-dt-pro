@@ -10,6 +10,8 @@ import {
 import clsx from "clsx";
 
 import { Button } from "../ui";
+import type { DataTableColumnAggregate } from "../types";
+import { AggregateMenuButton, PIVOT_AGGREGATE_LABELS } from "../pivot/PivotFieldChooser";
 
 export type TableColumnsPanelColumn = {
   id: string;
@@ -26,16 +28,20 @@ export type TableColumnsChange = {
   columnOrder: string[];
   hiddenColumns: string[];
   columnLabels: Record<string, string>;
+  /** Gruplama ozetleri; bos nesne = hepsi kapali. */
+  columnAggregates: Record<string, DataTableColumnAggregate>;
 };
 
 /**
  * Tablo Ayarlari > Alan Secici: kolonlari goster/gizle, surukleyerek ya da oklarla sirala,
- * cift tiklayarak yeniden adlandir. Degisiklikler aninda tabloya yansir.
+ * cift tiklayarak yeniden adlandir, Σ ile grup satiri ozet turu sec.
+ * Genel Toplam ozeti kolon basligi sag tik "Genel toplam" ile ayarlanir.
  */
 export function TableColumnsPanel({
   columns,
   hidden,
   labels,
+  aggregates,
   onChange,
   onClose,
 }: {
@@ -43,6 +49,7 @@ export function TableColumnsPanel({
   columns: TableColumnsPanelColumn[];
   hidden: ReadonlySet<string>;
   labels: Record<string, string>;
+  aggregates: Record<string, DataTableColumnAggregate>;
   onChange: (change: TableColumnsChange) => void;
   onClose: () => void;
 }) {
@@ -53,7 +60,18 @@ export function TableColumnsPanel({
 
   const order = columns.map((column) => column.id);
   const emit = (patch: Partial<TableColumnsChange>) =>
-    onChange({ columnOrder: order, hiddenColumns: [...hidden], columnLabels: labels, ...patch });
+    onChange({
+      columnOrder: order,
+      hiddenColumns: [...hidden],
+      columnLabels: labels,
+      columnAggregates: aggregates,
+      ...patch,
+    });
+
+  const setAggregate = (id: string, value: DataTableColumnAggregate | null) => {
+    const { [id]: _previous, ...rest } = aggregates;
+    emit({ columnAggregates: value ? { ...rest, [id]: value } : rest });
+  };
 
   const normalizedQuery = query.trim().toLocaleLowerCase("tr-TR");
   const visibleList = normalizedQuery
@@ -211,6 +229,24 @@ export function TableColumnsPanel({
               <span className="dark:text-dark-300 w-8 shrink-0 text-right text-[11px] text-gray-400">
                 {column.isNumeric ? "123" : "Abc"}
               </span>
+              {aggregates[column.id] ? (
+                <span className="text-primary-600 dark:text-primary-400 hidden max-w-16 truncate text-[11px] sm:inline">
+                  {PIVOT_AGGREGATE_LABELS[aggregates[column.id]]}
+                </span>
+              ) : null}
+              <AggregateMenuButton
+                label={column.label}
+                aggregate={aggregates[column.id] ?? null}
+                allowNone
+                onChange={(value) => {
+                  // Sayisal olmayan kolonlarda toplam/ort. anlamsiz; Adet disindakileri Adet'e cevir
+                  if (value && !column.isNumeric && value !== "count") {
+                    setAggregate(column.id, "count");
+                    return;
+                  }
+                  setAggregate(column.id, value);
+                }}
+              />
               <div className="flex shrink-0 items-center opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
                 <IconButton label="Yeniden adlandır" onClick={() => setEditing(column.id)}>
                   <PencilSquareIcon className="size-4" />
@@ -241,12 +277,17 @@ export function TableColumnsPanel({
 
       <div className="dark:border-dark-500 flex flex-wrap items-center gap-2 border-t border-gray-200 px-5 py-3">
         <p className="dark:text-dark-300 mr-auto text-xs text-gray-500">
-          Sürükleyerek sıralayın, çift tıklayarak yeniden adlandırın. Değişiklikler hemen uygulanır.
+          Sürükleyerek sıralayın, çift tıklayarak yeniden adlandırın, Σ ile grup özetini seçin.
         </p>
         <Button
           variant="flat"
           className="h-9 px-3 text-sm"
-          onClick={() => onChange({ columnOrder: [], hiddenColumns: [], columnLabels: {} })}
+          onClick={() => onChange({
+            columnOrder: [],
+            hiddenColumns: [],
+            columnLabels: {},
+            columnAggregates: {},
+          })}
         >
           Varsayılana dön
         </Button>

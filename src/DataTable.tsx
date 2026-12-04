@@ -24,7 +24,7 @@ import {
 } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { AdjustmentsVerticalIcon, ArrowDownTrayIcon, ArrowPathIcon, ArrowUpTrayIcon, Bars3Icon, BarsArrowDownIcon, BarsArrowUpIcon, ChevronDoubleLeftIcon, ChevronDoubleRightIcon, CheckCircleIcon, ChevronLeftIcon, ClipboardDocumentIcon, CommandLineIcon, DocumentDuplicateIcon, FunnelIcon, MapPinIcon, TrashIcon, XMarkIcon as XMarkOutlineIcon } from "@heroicons/react/24/outline";
-import { Button, Card, PopoverButton, TBody, THead, Table, Td, Th, Tr } from "./ui";
+import { Button, Card, PopoverButton, TBody, TFoot, THead, Table, Td, Th, Tr } from "./ui";
 import { ChevronDownIcon, ChevronRightIcon, XMarkIcon } from "@heroicons/react/20/solid";
 import { CSSProperties, DragEvent, UIEvent, forwardRef, useCallback, useDeferredValue, useEffect, useImperativeHandle, useMemo, useRef, useState, type ForwardedRef, type MouseEvent as ReactMouseEvent, type ReactElement, type RefAttributes } from "react";
 import { createPortal } from "react-dom";
@@ -46,6 +46,7 @@ import {
     columnFilter,
 } from "./filters/ColumnHeaderFilters";
 import type {
+    DataTableColumnAggregate,
     DataTableContextMenuItem,
     DataTableGroupItem,
     DataTableHandle,
@@ -83,6 +84,8 @@ import {
     countAggregationFn,
     emptyAggregationFn,
     fuzzyFilter,
+    maxAggregationFn,
+    minAggregationFn,
     resolveAggregationFn,
     sumAggregationFn,
 } from "./utils/tableAggregations";
@@ -328,7 +331,9 @@ function DataTableInner<T extends Record<string, any>>({
     const queryTooltipRef = useRef<HTMLDivElement>(null);
     const tableHeadRef = useRef<HTMLTableSectionElement>(null);
     const tableBodyRef = useRef<HTMLTableSectionElement>(null);
+    const tableFootRef = useRef<HTMLTableSectionElement>(null);
     const tableGridRef = useRef<HTMLDivElement>(null);
+    const horizontalScrollRef = useRef<HTMLDivElement>(null);
     const [internalPagination, setInternalPagination] = useState<PaginationState>({
         pageIndex: 0,
         pageSize: initialPageSize,
@@ -735,7 +740,9 @@ function DataTableInner<T extends Record<string, any>>({
             const customCellTemplate = cellTemplate?.[templateKey];
             const customGroupCellTemplate = grupCellTemplate?.[templateKey];
             const customHeaderTemplate = headerTemplate?.[templateKey];
-            const columnAggregate = aggregate?.[templateKey];
+            // Alan Secici (settings.columnAggregates) prop aggregate'in ustune yazar
+            const columnAggregate = tableSettings.columnAggregates?.[key]
+                ?? aggregate?.[templateKey];
             const resolvedAggregationFn = resolveAggregationFn(columnAggregate);
             // Tablo Ayarlari > Sayi Bicimi; ayar yoksa tablonun kendi bicimi kullanilir
             const numberFormat = isNumeric ? resolveColumnNumberFormat(tableSettings, key) : undefined;
@@ -778,13 +785,25 @@ function DataTableInner<T extends Record<string, any>>({
                         aggregationFn: resolvedAggregationFn,
                         aggregatedCell: customGroupCellTemplate ?? (({ getValue }) => {
                             const value = getValue();
-                            if (typeof value === 'number') {
+                            // null/undefined gosterme (min/max bos veya eski cache)
+                            if (value === null || value === undefined) return null;
+                            if (typeof value === "number") {
+                                if (Number.isNaN(value)) return null;
                                 const text = numberFormat
                                     ? formatNumber(value)
-                                    : value.toLocaleString('tr-TR', { maximumFractionDigits: 2 });
-                                return <div className={numberFormat?.textAlign ? alignClass : "text-right"}><span className="font-semibold text-primary-600">{text}</span></div>;
+                                    : value.toLocaleString("tr-TR", { maximumFractionDigits: 2 });
+                                // Kolon hizasini kullan (string solda, sayi sagda)
+                                return (
+                                    <div className={alignClass}>
+                                        <span className="font-semibold text-primary-600">{text}</span>
+                                    </div>
+                                );
                             }
-                            return <div className="text-right"><span className="font-semibold text-primary-600">{String(value)}</span></div>;
+                            return (
+                                <div className={alignClass}>
+                                    <span className="font-semibold text-primary-600">{String(value)}</span>
+                                </div>
+                            );
                         }),
                     }
                     : {
@@ -850,7 +869,7 @@ function DataTableInner<T extends Record<string, any>>({
         }
 
         return dataColumns;
-    }, [effectiveData, excludeColumns, columnLabels, rowSelectionEnabled, visibleColumns, valueMappers, cellTemplate, grupCellTemplate, headerTemplate, aggregate, groupingEnabled, sortingEnabled, columnFilterEnabled, columnHeaderFilterEnabled, columnResizingEnabled, tableSettings.columnLabels, tableSettings.numberFormat, tableSettings.columnNumberFormats]);
+    }, [effectiveData, excludeColumns, columnLabels, rowSelectionEnabled, visibleColumns, valueMappers, cellTemplate, grupCellTemplate, headerTemplate, aggregate, groupingEnabled, sortingEnabled, columnFilterEnabled, columnHeaderFilterEnabled, columnResizingEnabled, tableSettings.columnLabels, tableSettings.columnAggregates, tableSettings.numberFormat, tableSettings.columnNumberFormats]);
 
     // Tablo Ayarlari'ndaki kolon basliklari verilen TanStack kolonlarina da uygulanir
     const labeledProvidedColumns = useMemo(() => {
@@ -1355,6 +1374,8 @@ function DataTableInner<T extends Record<string, any>>({
             sum: sumAggregationFn,
             avg: avgAggregationFn,
             count: countAggregationFn,
+            min: minAggregationFn,
+            max: maxAggregationFn,
         },
         onSortingChange: handleSortingChange,
         getSortedRowModel: isManualSorting ? undefined : getSortedRowModel(),
@@ -1491,10 +1512,9 @@ function DataTableInner<T extends Record<string, any>>({
     );
     const visibleLeafCount = visibleLeafColumns.length;
     const visibleLeafColumnKey = visibleLeafColumns.map((column) => column.id).join("|");
-    const hasAggregateColumns = visibleLeafColumns.some(
-        (column) => Boolean(
-            aggregate?.[column.id as Extract<keyof T, string>],
-        ),
+    /** Genel Toplam satiri: yalnizca footer ozetleri (grup ozetlerinden bagimsiz). */
+    const hasFooterAggregateColumns = visibleLeafColumns.some(
+        (column) => Boolean(tableSettings.columnFooterAggregates?.[column.id]),
     );
     const useSizedColumns = columnResizingEnabled || !fitColumnsEnabled;
     const getCellStickyKind = (columnIndex: number, columnId: string): StickyCellKind =>
@@ -1548,6 +1568,46 @@ function DataTableInner<T extends Record<string, any>>({
         }
         closeHeaderContextMenu();
     };
+
+    /** Kolon basligi sag tik: grup ozeti veya genel toplam ayri yazilir. */
+    const patchColumnAggregateMap = (
+        key: "columnAggregates" | "columnFooterAggregates",
+        columnId: string,
+        kind: DataTableColumnAggregate | null,
+    ) => {
+        const previous = tableSettingsRef.current[key] ?? {};
+        const { [columnId]: _removed, ...rest } = previous;
+        const nextMap = kind ? { ...rest, [columnId]: kind } : rest;
+        const next: DataTableSettings = { ...tableSettingsRef.current };
+        if (Object.keys(nextMap).length > 0) next[key] = nextMap;
+        else delete next[key];
+        updateTableSettings(next);
+    };
+
+    const handleGroupAggregateFromMenu = (kind: DataTableColumnAggregate | null) => {
+        if (!headerContextMenu) return;
+        patchColumnAggregateMap("columnAggregates", headerContextMenu.columnId, kind);
+    };
+
+    const handleFooterAggregateFromMenu = (kind: DataTableColumnAggregate | null) => {
+        if (!headerContextMenu) return;
+        patchColumnAggregateMap("columnFooterAggregates", headerContextMenu.columnId, kind);
+    };
+
+    const headerMenuColumnId = headerContextMenu?.columnId;
+    const headerMenuGroupAggregate = headerMenuColumnId
+        ? (tableSettings.columnAggregates?.[headerMenuColumnId]
+            ?? (typeof aggregate?.[headerMenuColumnId as Extract<keyof T, string>] === "string"
+                ? aggregate[headerMenuColumnId as Extract<keyof T, string>] as DataTableColumnAggregate
+                : null)
+            ?? null)
+        : null;
+    const headerMenuFooterAggregate = headerMenuColumnId
+        ? (tableSettings.columnFooterAggregates?.[headerMenuColumnId] ?? null)
+        : null;
+    const headerMenuIsNumeric = headerMenuColumnId
+        ? Boolean((table.getColumn(headerMenuColumnId)?.columnDef.meta as { isNumeric?: boolean } | undefined)?.isNumeric)
+        : false;
 
     const closeRowMenu = useCallback(() => setRowMenu(null), []);
 
@@ -1682,10 +1742,165 @@ function DataTableInner<T extends Record<string, any>>({
         useSizedColumns && !fitColumnsEnabled && viewSettings.stickyHeader;
 
     const handleTableBodyScroll = (event: UIEvent<HTMLTableSectionElement>) => {
+        const scrollLeft = event.currentTarget.scrollLeft;
         const head = tableHeadRef.current;
-        if (head) {
-            head.scrollLeft = event.currentTarget.scrollLeft;
-        }
+        if (head) head.scrollLeft = scrollLeft;
+        // Ayni tablodaki tfoot (yatay-birlesik mod degilse)
+        const foot = tableFootRef.current;
+        if (foot) foot.scrollLeft = scrollLeft;
+    };
+
+    /** Yatay-birlesik scroll: Genel Toplam seridini govde ile senkron kaydir */
+    const handleHorizontalGridScroll = (event: UIEvent<HTMLDivElement>) => {
+        const foot = tableFootRef.current;
+        if (foot) foot.scrollLeft = event.currentTarget.scrollLeft;
+    };
+
+    // Frozen footer ile govde border hizasi: dikey scrollbar genisligini footer'a yaz
+    useEffect(() => {
+        const syncFooterGap = () => {
+            const scroll = horizontalScrollRef.current;
+            const foot = tableFootRef.current;
+            if (!scroll || !foot) return;
+            const gap = Math.max(0, scroll.offsetWidth - scroll.clientWidth);
+            foot.style.setProperty("--dtp-footer-scrollbar-gap", `${gap}px`);
+        };
+        syncFooterGap();
+        const scroll = horizontalScrollRef.current;
+        if (!scroll || typeof ResizeObserver === "undefined") return;
+        const observer = new ResizeObserver(syncFooterGap);
+        observer.observe(scroll);
+        return () => observer.disconnect();
+    }, [unifiedHorizontalScroll, hasFooterAggregateColumns, visibleLeafCount, hasData]);
+
+    /** Genel Toplam satiri (tfoot veya frozen-footer icinde ortak). */
+    const renderGrandTotalRow = () => {
+        const totalRowFirstIndex = rowSelectionEnabled ? 1 : 0;
+        const totalLeafRows = table
+            .getFilteredRowModel()
+            .flatRows
+            .filter((row) => !row.getIsGrouped()
+                && !isRemoteGroupPlaceholder(row.original));
+        const totalCache = new Map<string, unknown>();
+        const getColumnTotal = (columnId: string) => {
+            if (totalCache.has(columnId)) return totalCache.get(columnId);
+            const footerKind = tableSettings.columnFooterAggregates?.[columnId];
+            const aggregationFn = resolveAggregationFn(footerKind);
+            const total = footerKind
+                && aggregationFn
+                && !hideInGroupRow.includes(columnId)
+                ? aggregationFn(columnId, totalLeafRows, [])
+                : undefined;
+            totalCache.set(columnId, total);
+            return total;
+        };
+        const totalRowCondition = getSettingsRowStyle(getColumnTotal, "grandTotals");
+        const totalRowLabelIndex =
+            pinnedLeftColumn
+            && visibleLeafColumns[totalRowFirstIndex]?.id === pinnedLeftColumn
+                ? totalRowFirstIndex + 1
+                : totalRowFirstIndex;
+
+        return (
+            <Tr className="dark:border-t-dark-400 border-t-2 border-gray-400 bg-primary-50 dark:bg-primary-900/20">
+                {visibleLeafColumns.map((column, index) => {
+                    const align = (column.columnDef.meta as { align?: string } | undefined)?.align || "left";
+                    const isSelectColumn = isSelectColumnId(column.id);
+                    const stickyKind = getCellStickyKind(index, column.id);
+                    const stickyClassName = getStickyCellClassName(stickyKind, "total");
+                    const columnTotal = isSelectColumn ? undefined : getColumnTotal(column.id);
+                    const stickyStyle = {
+                        ...getStickyCellStyle(
+                            stickyKind,
+                            rowSelectionEnabled,
+                            isSelectColumn ? SELECT_COLUMN_STYLE : undefined,
+                        ),
+                        ...getSettingsCellStyle(column, "grandTotals", columnTotal ?? null, {
+                            rowCondition: totalRowCondition,
+                            conditions: columnTotal !== undefined && index !== totalRowLabelIndex,
+                        }),
+                    };
+
+                    if (isSelectColumn) {
+                        return (
+                            <Td
+                                key={column.id}
+                                className={clsx(
+                                    "border-r border-gray-300 dark:border-dark-500 last:border-r-0",
+                                    SELECT_COLUMN_CELL_CLASS,
+                                    stickyClassName,
+                                )}
+                                style={stickyStyle}
+                            />
+                        );
+                    }
+
+                    if (index === totalRowLabelIndex) {
+                        return (
+                            <Td
+                                key={column.id}
+                                className={clsx(
+                                    "border-r border-gray-300 dark:border-dark-500 last:border-r-0",
+                                    stickyClassName,
+                                )}
+                                style={stickyStyle}
+                            >
+                                <span className="font-bold text-primary-700 dark:text-primary-300">
+                                    Genel Toplam
+                                </span>
+                            </Td>
+                        );
+                    }
+
+                    if (hideInGroupRow.includes(column.id)) {
+                        return (
+                            <Td
+                                key={column.id}
+                                className={clsx(
+                                    "border-r border-gray-300 dark:border-dark-500 last:border-r-0",
+                                    stickyClassName,
+                                )}
+                                style={stickyStyle}
+                            />
+                        );
+                    }
+
+                    if (columnTotal !== undefined) {
+                        const total = columnTotal;
+                        const totalFormat = resolveColumnNumberFormat(tableSettings, column.id);
+                        return (
+                            <Td
+                                key={column.id}
+                                className={clsx(
+                                    `border-r border-gray-300 dark:border-dark-500 last:border-r-0 ${align === "right" ? "text-right" : "text-left"}`,
+                                    stickyClassName,
+                                )}
+                                style={stickyStyle}
+                            >
+                                <span className="font-bold text-primary-700 dark:text-primary-300">
+                                    {typeof total === "number"
+                                        ? totalFormat
+                                            ? formatPivotNumber(total, totalFormat)
+                                            : total.toLocaleString("tr-TR", { maximumFractionDigits: 2 })
+                                        : String(total)}
+                                </span>
+                            </Td>
+                        );
+                    }
+
+                    return (
+                        <Td
+                            key={column.id}
+                            className={clsx(
+                                "border-r border-gray-300 dark:border-dark-500 last:border-r-0",
+                                stickyClassName,
+                            )}
+                            style={stickyStyle}
+                        />
+                    );
+                })}
+            </Tr>
+        );
     };
 
     const getDisplayCellText = useCallback((columnId: string, value: unknown) => {
@@ -2288,6 +2503,11 @@ function DataTableInner<T extends Record<string, any>>({
                     )}
                     style={maxHeight && maxHeight !== "auto" ? { maxHeight } : undefined}
                 >
+                    <div
+                        ref={unifiedHorizontalScroll ? horizontalScrollRef : undefined}
+                        className={unifiedHorizontalScroll ? "dtp-grid-horizontal-scroll" : "contents"}
+                        onScroll={unifiedHorizontalScroll ? handleHorizontalGridScroll : undefined}
+                    >
                     <Table
                         hoverable
                         dense={viewSettings.rowDense}
@@ -2619,6 +2839,42 @@ function DataTableInner<T extends Record<string, any>>({
                                                                 );
                                                             }
 
+                                                            // Grup ozeti ayri; yoksa bu hucrede ozet gosterme
+                                                            const groupKind = tableSettings.columnAggregates?.[cell.column.id]
+                                                                ?? (typeof aggregate?.[cell.column.id as Extract<keyof T, string>] === "string"
+                                                                    ? aggregate[cell.column.id as Extract<keyof T, string>] as DataTableColumnAggregate
+                                                                    : undefined);
+                                                            if (!groupKind) {
+                                                                return (
+                                                                    <Td
+                                                                        key={cell.id}
+                                                                        className={clsx(
+                                                                            "border-r border-gray-200 dark:border-dark-600 last:border-r-0",
+                                                                            stickyClassName,
+                                                                        )}
+                                                                        style={stickyStyle}
+                                                                    />
+                                                                );
+                                                            }
+
+                                                            // Yaprak satirlardan elle hesapla (TanStack cache bazen undefined birakiyor)
+                                                            const leafRows = row.getLeafRows().filter(
+                                                                (leaf) => !leaf.getIsGrouped()
+                                                                    && !isRemoteGroupPlaceholder(leaf.original),
+                                                            );
+                                                            const groupAggFn = resolveAggregationFn(groupKind);
+                                                            const groupAggValue = groupAggFn
+                                                                ? groupAggFn(cell.column.id, leafRows, row.subRows ?? [])
+                                                                : null;
+                                                            const groupNumberFormat = resolveColumnNumberFormat(
+                                                                tableSettings,
+                                                                cell.column.id,
+                                                            );
+                                                            const groupAlign =
+                                                                (cell.column.columnDef.meta as { align?: string } | undefined)?.align
+                                                                ?? "left";
+                                                            const groupAlignClass = groupAlign === "right" ? "text-right" : "text-left";
+
                                                             return (
                                                                 <Td
                                                                     key={cell.id}
@@ -2628,9 +2884,16 @@ function DataTableInner<T extends Record<string, any>>({
                                                                     )}
                                                                     style={stickyStyle}
                                                                 >
-                                                                    {flexRender(
-                                                                        cell.column.columnDef.aggregatedCell ?? cell.column.columnDef.cell,
-                                                                        cell.getContext(),
+                                                                    {groupAggValue === null || groupAggValue === undefined ? null : (
+                                                                        <div className={groupAlignClass}>
+                                                                            <span className="font-semibold text-primary-600">
+                                                                                {typeof groupAggValue === "number"
+                                                                                    ? groupNumberFormat
+                                                                                        ? formatPivotNumber(groupAggValue, groupNumberFormat)
+                                                                                        : groupAggValue.toLocaleString("tr-TR", { maximumFractionDigits: 2 })
+                                                                                    : String(groupAggValue)}
+                                                                            </span>
+                                                                        </div>
                                                                     )}
                                                                 </Td>
                                                             );
@@ -2727,140 +2990,6 @@ function DataTableInner<T extends Record<string, any>>({
                                         );
                                     })}
                                     {virtualizationEnabled ? <VirtualPad height={virtualPadBottom} /> : null}
-                                    {grouping.length > 0 && hasAggregateColumns && (() => {
-                                        const totalRowFirstIndex = rowSelectionEnabled ? 1 : 0;
-                                        const totalLeafRows = table
-                                            .getFilteredRowModel()
-                                            .flatRows
-                                            .filter((row) => !row.getIsGrouped()
-                                                && !isRemoteGroupPlaceholder(row.original));
-                                        const totalCache = new Map<string, unknown>();
-                                        /** Kolonun genel toplami; aggregate tanimli degilse undefined. */
-                                        const getColumnTotal = (columnId: string) => {
-                                            if (totalCache.has(columnId)) return totalCache.get(columnId);
-                                            const column = table.getColumn(columnId);
-                                            const aggregationFn = column?.getAggregationFn();
-                                            const total = column
-                                                && aggregate?.[columnId as Extract<keyof T, string>]
-                                                && aggregationFn
-                                                && !hideInGroupRow.includes(columnId)
-                                                ? aggregationFn(columnId, totalLeafRows, [])
-                                                : undefined;
-                                            totalCache.set(columnId, total);
-                                            return total;
-                                        };
-                                        const totalRowCondition = getSettingsRowStyle(getColumnTotal, "grandTotals");
-                                        const totalRowLabelIndex =
-                                            pinnedLeftColumn
-                                            && visibleLeafColumns[totalRowFirstIndex]?.id === pinnedLeftColumn
-                                                ? totalRowFirstIndex + 1
-                                                : totalRowFirstIndex;
-
-                                        return (
-                                        <Tr className="dark:border-t-dark-400 border-t-2 border-gray-400 bg-primary-50 dark:bg-primary-900/20">
-                                            {visibleLeafColumns.map((column, index) => {
-                                                const align = (column.columnDef.meta as any)?.align || 'left';
-                                                const isSelectColumn = isSelectColumnId(column.id);
-                                                const stickyKind = getCellStickyKind(
-                                                    index,
-                                                    column.id,
-                                                );
-                                                const stickyClassName = getStickyCellClassName(stickyKind, "total");
-                                                const columnTotal = isSelectColumn ? undefined : getColumnTotal(column.id);
-                                                const stickyStyle = {
-                                                    ...getStickyCellStyle(
-                                                        stickyKind,
-                                                        rowSelectionEnabled,
-                                                        isSelectColumn ? SELECT_COLUMN_STYLE : undefined,
-                                                    ),
-                                                    ...getSettingsCellStyle(column, "grandTotals", columnTotal ?? null, {
-                                                        rowCondition: totalRowCondition,
-                                                        conditions: columnTotal !== undefined && index !== totalRowLabelIndex,
-                                                    }),
-                                                };
-
-                                                if (isSelectColumn) {
-                                                    return (
-                                                        <Td
-                                                            key={column.id}
-                                                            className={clsx(
-                                                                "border-r border-gray-300 dark:border-dark-500 last:border-r-0",
-                                                                SELECT_COLUMN_CELL_CLASS,
-                                                                stickyClassName,
-                                                            )}
-                                                            style={stickyStyle}
-                                                        />
-                                                    );
-                                                }
-
-                                                if (index === totalRowLabelIndex) {
-                                                    return (
-                                                        <Td
-                                                            key={column.id}
-                                                            className={clsx(
-                                                                "border-r border-gray-300 dark:border-dark-500 last:border-r-0",
-                                                                stickyClassName,
-                                                            )}
-                                                            style={stickyStyle}
-                                                        >
-                                                            <span className="font-bold text-primary-700 dark:text-primary-300">
-                                                                Genel Toplam
-                                                            </span>
-                                                        </Td>
-                                                    );
-                                                }
-
-                                                if (hideInGroupRow.includes(column.id)) {
-                                                    return (
-                                                        <Td
-                                                            key={column.id}
-                                                            className={clsx(
-                                                                "border-r border-gray-300 dark:border-dark-500 last:border-r-0",
-                                                                stickyClassName,
-                                                            )}
-                                                            style={stickyStyle}
-                                                        />
-                                                    );
-                                                }
-
-                                                if (columnTotal !== undefined) {
-                                                    const total = columnTotal;
-                                                    const totalFormat = resolveColumnNumberFormat(tableSettings, column.id);
-
-                                                    return (
-                                                        <Td
-                                                            key={column.id}
-                                                            className={clsx(
-                                                                `border-r border-gray-300 dark:border-dark-500 last:border-r-0 ${align === 'right' ? 'text-right' : 'text-left'}`,
-                                                                stickyClassName,
-                                                            )}
-                                                            style={stickyStyle}
-                                                        >
-                                                            <span className="font-bold text-primary-700 dark:text-primary-300">
-                                                                {typeof total === "number"
-                                                                    ? totalFormat
-                                                                        ? formatPivotNumber(total, totalFormat)
-                                                                        : total.toLocaleString("tr-TR", { maximumFractionDigits: 2 })
-                                                                    : String(total)}
-                                                            </span>
-                                                        </Td>
-                                                    );
-                                                }
-
-                                                return (
-                                                    <Td
-                                                        key={column.id}
-                                                        className={clsx(
-                                                            "border-r border-gray-300 dark:border-dark-500 last:border-r-0",
-                                                            stickyClassName,
-                                                        )}
-                                                        style={stickyStyle}
-                                                    />
-                                                );
-                                            })}
-                                        </Tr>
-                                        );
-                                    })()}
                                 </>
                             ) : (
                                 <Tr>
@@ -2873,7 +3002,32 @@ function DataTableInner<T extends Record<string, any>>({
                                 </Tr>
                             )}
                         </TBody>
+                        {/* Klasik mod: tfoot tablonun flex cocugu, tbody scroll disinda altta */}
+                        {!unifiedHorizontalScroll && hasData && hasFooterAggregateColumns ? (
+                            <TFoot ref={tableFootRef}>{renderGrandTotalRow()}</TFoot>
+                        ) : null}
                     </Table>
+                    </div>
+                    {/* Yatay-birlesik scroll: Genel Toplam scroll disinda sabit serit */}
+                    {unifiedHorizontalScroll && hasData && hasFooterAggregateColumns ? (
+                        <div className="dtp-frozen-footer" ref={tableFootRef}>
+                            <Table
+                                hoverable={false}
+                                dense={viewSettings.rowDense}
+                                bordered={viewSettings.columnBorders}
+                                className={clsx(
+                                    "dtp-table-scroll w-full text-left rtl:text-right",
+                                    useSizedColumns && "dtp-table-sized",
+                                )}
+                                style={{
+                                    "--dtp-col-template": columnTemplate,
+                                    "--dtp-row-width": rowWidth,
+                                } as CSSProperties}
+                            >
+                                <TFoot>{renderGrandTotalRow()}</TFoot>
+                            </Table>
+                        </div>
+                    ) : null}
                 </div>
 
                 {((hasData && !isManualPagination) || isManualPagination) && (
@@ -3079,10 +3233,15 @@ function DataTableInner<T extends Record<string, any>>({
                     isPinnedRight={pinnedRightColumn === headerContextMenu.columnId}
                     isHideDisabled={!columnPickerEnabled}
                     isGroupDisabled={!groupingEnabled || grouping.includes(headerContextMenu.columnId)}
+                    groupAggregate={headerMenuGroupAggregate}
+                    footerAggregate={headerMenuFooterAggregate}
+                    isNumeric={headerMenuIsNumeric}
                     onHide={handleHideColumnFromMenu}
                     onGroup={handleGroupColumnFromMenu}
                     onPinLeft={handlePinLeftFromMenu}
                     onPinRight={handlePinRightFromMenu}
+                    onGroupAggregateChange={handleGroupAggregateFromMenu}
+                    onFooterAggregateChange={handleFooterAggregateFromMenu}
                     onClose={closeHeaderContextMenu}
                 />
             ) : null}

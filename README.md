@@ -7,9 +7,9 @@ A feature-rich, type-safe React data table built on TanStack Table. It includes 
 - Automatic columns inferred from your data
 - Optional TanStack `ColumnDef` definitions for fully custom columns
 - Column sorting, text filters, and faceted value filters
-- Drag-and-drop grouping with configurable aggregations
+- Drag-and-drop grouping with separate group-row and sticky footer (Genel Toplam) aggregations
 - Pivot grid with expandable row/column hierarchies, subtotals, date breakdowns, cell colors, number formatting, conditional formatting, JSON data import, and shareable configuration
-- Table settings dialog: view/features switches (same as the Tablo Görünümü menu), column chooser (show/hide, order, rename), conditional formatting (cell or whole row), number formatting, cell colors, shareable JSON configuration, and JSON data import
+- Table settings dialog: column chooser (show/hide, order, rename, **Σ** group-row aggregates), conditional formatting (cell or whole row), number formatting, cell colors, shareable JSON (`columnAggregates` / `columnFooterAggregates` / `view`), and JSON data import — appearance toggles stay in **Tablo Görünümü**
 - Row selection with bulk action hooks
 - Customizable right-click menu on rows (copy cell/row, select, your own items and submenus)
 - Excel and JSON exports from a single download menu
@@ -163,7 +163,14 @@ const columns: ColumnDef<Product>[] = [
 
 ## Grouping and aggregation
 
-Only columns explicitly listed in `aggregate` are aggregated. Built-in options are `sum`, `avg`, and `count`; custom TanStack `AggregationFn` functions are also supported.
+Aggregations are opt-in and split into two settings:
+
+- **Group-row summaries** — `aggregate` prop or `settings.columnAggregates` (Alan Seçici **Σ**, or column header context menu → **Grup özeti**). UI values override the prop.
+- **Grand total (footer)** — `settings.columnFooterAggregates` (header context menu → **Genel toplam**). Independent of group summaries; rendered in a sticky bottom **Genel Toplam** row.
+
+Built-in kinds: `sum`, `avg`, `count`, `min`, `max`. The `aggregate` prop also accepts a custom TanStack `AggregationFn`. Legacy JSON that only has `columnAggregates` is copied into `columnFooterAggregates` on load.
+
+**Code (prop):**
 
 ```tsx
 <DataTable
@@ -178,6 +185,8 @@ Only columns explicitly listed in `aggregate` are aggregated. Built-in options a
   }}
 />
 ```
+
+**UI (Tablo Ayarları → Alan Seçici):** each column has a **Σ** menu (same as Pivot: Toplam / Ortalama / Adet / En küçük / En büyük / Yok) for **group-row** summaries (`columnAggregates`). Appearance/feature toggles live in the toolbar **Tablo Görünümü** menu (not a settings dialog tab). Choices are included in Yapılandırma JSON and `stateStorageKey` persistence.
 
 > The group renderer prop is named `grupCellTemplate`.
 
@@ -211,7 +220,7 @@ const [pivot, setPivot] = useState<DataTablePivotConfig<Sale>>({
 | `filters` / `filterValues` | Filter-only fields and the values to include per field (`null` for blanks). |
 | `fieldLabels` | Display names for row/column/filter fields, e.g. `{ "department": "Department" }`. |
 | `fieldSort` | Value order for row/column/filter fields: `{ sortBy?, order?: "asc" \| "desc" }` per field. `sortBy` is another field of the same record, e.g. `{ "branchName": { "sortBy": "displayOrder" } }`; ties fall back to the field's own value and blanks always come last. |
-| `numberFormat` | Default number format for all data fields; `values[].numberFormat` overrides it per field. |
+| `numberFormat` | Default number format for all data fields; `values[].numberFormat` overrides it per field. `textAlign` also applies to measure / leaf column headers. |
 | `cellStyles` | Background/text colors for `cells`, `alternateCells` (second color; visible data columns alternate in order), `totals` (subtotals), and `grandTotals`; `values[].cellStyles` overrides per field. |
 | `conditions` | Conditional formatting rules (see below). |
 | `showRowTotals` / `showColumnTotals` | Subtotal rows/columns for expanded groups (default `true`). |
@@ -288,12 +297,11 @@ The Data and Configuration dialogs use a bundled `monaco-editor` (no CDN) with s
 
 `enableSettingsPanel` adds a settings dialog to the toolbar with the same tabs as the pivot settings, adapted to a flat table:
 
-- **Görünüm**: the same appearance and feature switches as the toolbar **Tablo Görünümü** menu (full screen, dense rows, column borders, sticky header, virtualization, fit columns, title, selection, sorting, filters, column picker/resize, grouping, Excel/JSON export, search). Changes stay in sync with the menu and are included in the Yapılandırma summary/JSON as `view`.
-- **Alan Seçici**: show/hide, reorder (drag or arrows) and rename columns. Shares visibility with the toolbar column picker.
+- **Alan Seçici**: show/hide, reorder (drag or arrows) and rename columns; **Σ** sets the **group-row** summary type (`columnAggregates`). Column header context menu has separate **Grup özeti** and **Genel toplam** (`columnFooterAggregates`) entries. Footer summaries appear in a sticky bottom **Genel Toplam** row. Shares visibility with the toolbar column picker.
 - **Koşullu Biçimlendirme**: rules such as `total >= 2000`; each rule paints the cell or the whole row and can be limited to data rows or group/total rows.
 - **Sayı Biçimi**: default format for numeric columns plus per-column overrides (decimals, separators, currency, percent, alignment).
 - **Hücre Renkleri**: colors for data rows (with an alternating 2nd color), group rows and the grand total row, globally or per column.
-- **Yapılandırma**: summary and shareable JSON of all settings (copy, download, load from file, edit and apply). The JSON also includes the current grouping (`grouping`), kept in sync with the toolbar grouping area.
+- **Yapılandırma**: summary and shareable JSON of all settings (copy, download, load from file, edit and apply), including appearance/feature switches as `view`. The JSON also includes the current grouping (`grouping`), kept in sync with the toolbar grouping area. Appearance switches themselves live in the toolbar **Tablo Görünümü** menu.
 - **Veri**: paste or load a JSON list to rebuild the table (`enableDataImport`; not available with `dataSource`).
 
 ```tsx
@@ -316,9 +324,9 @@ const [settings, setSettings] = useState<DataTableSettings>({
 />
 ```
 
-Use `defaultSettings` instead of `settings` for uncontrolled use; with `stateStorageKey` the settings are saved to `localStorage`. `settingsTabs={{ data: false }}` or `settingsTabs={{ view: false }}` hides individual tabs. The Görünüm tab is for flat tables only; pivot keeps it off by default (`defaultPivotToolbar.view`).
+Use `defaultSettings` instead of `settings` for uncontrolled use; with `stateStorageKey` the settings are saved to `localStorage`. `settingsTabs={{ data: false }}` hides individual tabs.
 
-The shareable JSON includes a `view` object, for example `{ "rowDense": true, "search": false }`. Applying that JSON (or passing `settings.view`) restores the switches.
+The shareable JSON includes a `view` object, for example `{ "rowDense": true, "search": false }`. Applying that JSON (or passing `settings.view`) restores the Tablo Görünümü switches.
 
 ## Value mapping
 

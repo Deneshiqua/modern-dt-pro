@@ -129,6 +129,41 @@ describe("yapilandirma JSON", () => {
     expect(conditions?.[0]).toMatchObject({ column: "total", operator: "gt", value: 100, target: "row" });
   });
 
+  it("columnAggregates JSON'a yazilir ve okunur", () => {
+    const withAgg: DataTableSettings = {
+      ...settings,
+      columnAggregates: { total: "sum", name: "count" },
+      columnFooterAggregates: { total: "avg" },
+    };
+    const shareable = toShareableTableSettings(withAgg);
+    expect(shareable.columnAggregates).toEqual({ total: "sum", name: "count" });
+    expect(shareable.columnFooterAggregates).toEqual({ total: "avg" });
+    const parsed = parseTableSettingsJson(JSON.stringify(shareable));
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.settings.columnAggregates).toEqual({ total: "sum", name: "count" });
+    expect(parsed.settings.columnFooterAggregates).toEqual({ total: "avg" });
+  });
+
+  it("eski columnAggregates yoksa footer'a da kopyalanir", () => {
+    const parsed = parseTableSettingsJson(JSON.stringify({
+      columnAggregates: { score: "sum" },
+    }));
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.settings.columnAggregates).toEqual({ score: "sum" });
+    expect(parsed.settings.columnFooterAggregates).toEqual({ score: "sum" });
+  });
+
+  it("gecersiz columnAggregates bildirir", () => {
+    const parsed = parseTableSettingsJson(JSON.stringify({
+      columnAggregates: { total: "toplam" },
+    }));
+    expect(parsed.ok).toBe(false);
+    if (parsed.ok) return;
+    expect(parsed.errors.some((error) => error.includes("columnAggregates.total"))).toBe(true);
+  });
+
   it("view (Gorunum/Ozellikler) JSON'a yazilir ve okunur", () => {
     const withView: DataTableSettings = {
       ...settings,

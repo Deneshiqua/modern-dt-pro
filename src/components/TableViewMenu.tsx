@@ -18,7 +18,7 @@ type TableViewMenuProps = {
   onChange: (patch: Partial<TableViewSettings>) => void;
 };
 
-/** Tablo Gorunumu menusü ve Tablo Ayarlari > Gorunum sekmesi ortak listeler */
+/** Tablo Gorunumu menusü switch listeleri (Yapilandirma ozetinde de kullanilir) */
 export const TABLE_VIEW_APPEARANCE_SWITCHES: {
   key: keyof TableViewSettings;
   label: string;

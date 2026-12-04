@@ -115,6 +115,10 @@ describe("layoutPivot", () => {
       ["Genel Toplam", 1, 2],
     ]);
     expect(layout.columnHeaderRows[1].map((cell) => cell.label)).toEqual(["Mart", "Temmuz", "2025 Toplam"]);
+    // Tek olcum: yaprak kolon basliklari sayi hizasi icin valueIndex alir; ust grup almaz
+    expect(layout.columnHeaderRows[0].find((cell) => cell.label === "2025")?.valueIndex).toBeUndefined();
+    expect(layout.columnHeaderRows[0].find((cell) => cell.label === "2026")?.valueIndex).toBe(0);
+    expect(layout.columnHeaderRows[1].map((cell) => cell.valueIndex)).toEqual([0, 0, 0]);
   });
 
   it("birden fazla deger alani icin deger basligi satiri ekler", () => {

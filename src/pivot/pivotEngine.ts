@@ -512,6 +512,12 @@ export type PivotHeaderCell = {
   path?: string;
   expandable: boolean;
   expanded: boolean;
+  /**
+   * Olcum indeksi: kind === "data" basliklarinda her zaman;
+   * tek olcumde deger satiri gizlenince yaprak kolon basliklarinda da
+   * (Sayı biçimi hizasinin basliga yansimasi icin).
+   */
+  valueIndex?: number;
 };
 
 export type PivotRowLine = {
@@ -647,6 +653,9 @@ export function layoutPivot(
   const columnHeaderRows: PivotHeaderCell[][] = Array.from({ length: headerRowCount }, () => []);
   const leaves: { path: string; kind: PivotLeafColumn["kind"] }[] = [];
 
+  // Tek olcum + kolon alani varken deger satiri yok; yaprak basliklar olcum hizasini alir
+  const leafValueIndex = showValueRow ? undefined : 0;
+
   const layoutColumn = (node: PivotNode) => {
     const level = node.depth;
     const hasChildren = node.children.length > 0;
@@ -661,6 +670,7 @@ export function layoutPivot(
       path: node.path,
       expandable: hasChildren,
       expanded,
+      ...(!expanded && leafValueIndex !== undefined ? { valueIndex: leafValueIndex } : null),
     };
     columnHeaderRows[level].push(cell);
     if (!expanded) {
@@ -680,6 +690,7 @@ export function layoutPivot(
         path: node.path,
         expandable: false,
         expanded: false,
+        ...(leafValueIndex !== undefined ? { valueIndex: leafValueIndex } : null),
       });
       leaves.push({ path: node.path, kind: "total" });
     }
@@ -699,6 +710,7 @@ export function layoutPivot(
         path: "",
         expandable: false,
         expanded: false,
+        ...(leafValueIndex !== undefined ? { valueIndex: leafValueIndex } : null),
       });
       leaves.push({ path: "", kind: "grand" });
     }
@@ -720,6 +732,7 @@ export function layoutPivot(
           path: leaf.path,
           expandable: false,
           expanded: false,
+          valueIndex,
         });
       });
     });

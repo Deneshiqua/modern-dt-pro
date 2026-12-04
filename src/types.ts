@@ -151,7 +151,10 @@ export type DataTableHandle = {
 export type DataTableCellTemplate<T> = (context: CellContext<T, unknown>) => ReactNode;
 export type DataTableGroupCellTemplate<T> = (context: CellContext<T, unknown>) => ReactNode;
 export type DataTableHeaderTemplate<T> = (context: HeaderContext<T, unknown>) => ReactNode;
-export type DataTableAggregate<T> = "sum" | "avg" | "count" | AggregationFn<T>;
+/** Grup / genel toplam icin kolon ozet turu (prop ve Alan Secici ortak). */
+export type DataTableColumnAggregate = "sum" | "avg" | "count" | "min" | "max";
+
+export type DataTableAggregate<T> = DataTableColumnAggregate | AggregationFn<T>;
 export type DataTableTemplateMap<T, TTemplate> = Partial<
   Record<Extract<keyof T, string>, TTemplate>
 >;
@@ -290,7 +293,7 @@ export type DataTableCondition = {
 };
 
 /**
- * Tablo Gorunumu menusu ve Tablo Ayarlari > Gorunum sekmesindeki switch'ler.
+ * Tablo Gorunumu menusundeki switch'ler.
  * Yapilandirma JSON'undaki `view` alani da bu tiptedir.
  */
 export type TableViewSettings = {
@@ -349,6 +352,16 @@ export type DataTableSettings = {
   grouping?: string[];
   /** Kolon basliklari; columnLabels prop'unun ustune yazilir. */
   columnLabels?: Record<string, string>;
+  /**
+   * Grup satiri ozetleri (Alan Secici Σ / baslik sag tik "Grup ozeti").
+   * Prop `aggregate` ile cakisirsa buradaki deger kazanir.
+   */
+  columnAggregates?: Record<string, DataTableColumnAggregate>;
+  /**
+   * En alttaki Genel Toplam satiri ozetleri (baslik sag tik "Genel toplam").
+   * Grup ozetlerinden bagimsizdir.
+   */
+  columnFooterAggregates?: Record<string, DataTableColumnAggregate>;
   /** Tum sayisal kolonlarin varsayilan sayi bicimi. */
   numberFormat?: DataTablePivotNumberFormat;
   /** Kolona ozel sayi bicimi; verilmeyen ayarlar numberFormat'tan gelir. */
@@ -363,7 +376,7 @@ export type DataTableSettings = {
   /** Kosullu bicimlendirme kurallari; listedeki sirayla uygulanir. */
   conditions?: DataTableCondition[];
   /**
-   * Tablo Gorunumu / Ozellikler. Toolbar menusu ve Gorunum sekmesiyle ortak;
+   * Tablo Gorunumu / Ozellikler. Toolbar menusuyle ortak;
    * Yapilandirma ozet/JSON'una dahil edilir.
    */
   view?: Partial<TableViewSettings>;

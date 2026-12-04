@@ -206,6 +206,12 @@ export function toShareableTableSettings(settings: DataTableSettings): DataTable
   if (settings.hiddenColumns?.length) shareable.hiddenColumns = settings.hiddenColumns;
   if (settings.grouping?.length) shareable.grouping = settings.grouping;
   if (settings.columnLabels && Object.keys(settings.columnLabels).length > 0) shareable.columnLabels = settings.columnLabels;
+  if (settings.columnAggregates && Object.keys(settings.columnAggregates).length > 0) {
+    shareable.columnAggregates = settings.columnAggregates;
+  }
+  if (settings.columnFooterAggregates && Object.keys(settings.columnFooterAggregates).length > 0) {
+    shareable.columnFooterAggregates = settings.columnFooterAggregates;
+  }
   if (hasPivotNumberFormat(settings.numberFormat)) shareable.numberFormat = settings.numberFormat;
   if (settings.columnNumberFormats && Object.keys(settings.columnNumberFormats).length > 0) {
     shareable.columnNumberFormats = settings.columnNumberFormats;
@@ -227,11 +233,15 @@ export type TableSettingsParseResult =
   | { ok: false; errors: string[] };
 
 const TARGET_IDS = ["cell", "row"] as const;
+const COLUMN_AGGREGATE_IDS = ["sum", "avg", "count", "min", "max"] as const;
+
 const SETTINGS_KEYS = [
   "columnOrder",
   "hiddenColumns",
   "grouping",
   "columnLabels",
+  "columnAggregates",
+  "columnFooterAggregates",
   "numberFormat",
   "columnNumberFormats",
   "cellStyles",
@@ -270,6 +280,29 @@ function readStringMap(value: unknown, path: string, errors: string[]): Record<s
     return undefined;
   }
   return value as Record<string, string>;
+}
+
+function readColumnAggregates(
+  value: unknown,
+  errors: string[],
+  path: string = "columnAggregates",
+): Record<string, (typeof COLUMN_AGGREGATE_IDS)[number]> | undefined {
+  if (value === undefined) return undefined;
+  if (!isPlainObject(value)) {
+    errors.push(`"${path}" kolon adı → özet türü eşlemesi olmalı, ör. { "total": "sum" }.`);
+    return undefined;
+  }
+  const result: Record<string, (typeof COLUMN_AGGREGATE_IDS)[number]> = {};
+  Object.entries(value).forEach(([column, item]) => {
+    if (!COLUMN_AGGREGATE_IDS.includes(item as (typeof COLUMN_AGGREGATE_IDS)[number])) {
+      errors.push(
+        `${path}.${column} geçersiz: ${JSON.stringify(item)}. Geçerli: ${COLUMN_AGGREGATE_IDS.join(", ")}.`,
+      );
+      return;
+    }
+    result[column] = item as (typeof COLUMN_AGGREGATE_IDS)[number];
+  });
+  return Object.keys(result).length > 0 ? result : undefined;
 }
 
 function readPerColumn<V>(
@@ -380,6 +413,12 @@ export function parseTableSettingsJson(text: string): TableSettingsParseResult {
     hiddenColumns: list("hiddenColumns"),
     grouping: list("grouping"),
     columnLabels: readStringMap(parsed.columnLabels, "columnLabels", errors),
+    columnAggregates: readColumnAggregates(parsed.columnAggregates, errors, "columnAggregates"),
+    columnFooterAggregates: readColumnAggregates(
+      parsed.columnFooterAggregates,
+      errors,
+      "columnFooterAggregates",
+    ),
     numberFormat: readNumberFormat(parsed.numberFormat, "numberFormat", errors),
     columnNumberFormats: readPerColumn(parsed.columnNumberFormats, "columnNumberFormats", errors, readNumberFormat),
     cellStyles: readCellStyles(parsed.cellStyles, "cellStyles", errors),
@@ -387,6 +426,10 @@ export function parseTableSettingsJson(text: string): TableSettingsParseResult {
     conditions: readConditions(parsed.conditions, errors),
     view: readViewSettings(parsed.view, errors),
   };
+  // Eski surum: tek columnAggregates hem grup hem footer idi; footer yoksa kopyala
+  if (settings.columnAggregates && !settings.columnFooterAggregates) {
+    settings.columnFooterAggregates = { ...settings.columnAggregates };
+  }
   (Object.keys(settings) as (keyof DataTableSettings)[]).forEach((key) => {
     if (settings[key] === undefined) delete settings[key];
   });
@@ -401,6 +444,8 @@ export function findUnknownSettingColumns(settings: DataTableSettings, columnIds
     ...(settings.hiddenColumns ?? []),
     ...(settings.grouping ?? []),
     ...Object.keys(settings.columnLabels ?? {}),
+    ...Object.keys(settings.columnAggregates ?? {}),
+    ...Object.keys(settings.columnFooterAggregates ?? {}),
     ...Object.keys(settings.columnNumberFormats ?? {}),
     ...Object.keys(settings.columnCellStyles ?? {}),
     ...(settings.conditions ?? []).flatMap((condition) => (condition.column ? [condition.column] : [])),
@@ -432,6 +477,14 @@ export function buildTableSettingsSchema(columnIds: string[]) {
       hiddenColumns: columnList("Gizlenen kolonlar"),
       grouping: columnList("Gruplanan kolonlar (sırasıyla)"),
       columnLabels: perColumn("Kolon başlıkları", { type: "string" }),
+      columnAggregates: perColumn("Grup satırı özet türü (sum/avg/count/min/max)", {
+        enum: COLUMN_AGGREGATE_IDS,
+        description: "sum: Toplam, avg: Ortalama, count: Adet, min: En küçük, max: En büyük",
+      }),
+      columnFooterAggregates: perColumn("Genel Toplam satırı özet türü (sum/avg/count/min/max)", {
+        enum: COLUMN_AGGREGATE_IDS,
+        description: "sum: Toplam, avg: Ortalama, count: Adet, min: En küçük, max: En büyük",
+      }),
       numberFormat: NUMBER_FORMAT_SCHEMA,
       columnNumberFormats: perColumn("Kolona özel sayı biçimi", NUMBER_FORMAT_SCHEMA),
       cellStyles,

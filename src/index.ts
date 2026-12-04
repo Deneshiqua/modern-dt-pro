@@ -46,6 +46,7 @@ export type {
   DataTableGroupCellTemplate,
   DataTableHeaderTemplate,
   DataTableAggregate,
+  DataTableColumnAggregate,
   DataTableTemplateMap,
   TextFilterOperator,
   ColumnFilterValue,

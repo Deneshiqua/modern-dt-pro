@@ -53,7 +53,8 @@ export const getStickyCellClassName = (
     variant === "header" && "z-20 bg-gray-200 dark:bg-dark-800",
     variant === "body" && "z-[5] bg-white dark:bg-dark-700",
     variant === "group" && "z-[5] bg-gray-50 dark:bg-dark-800",
-    variant === "total" && "z-[5] bg-primary-50 dark:bg-primary-900/20",
+    // Footer sticky kolonlar ustte kalsin (tbody uzerinden kayarken)
+    variant === "total" && "z-[15] bg-primary-50 dark:bg-primary-900/20",
   );
 };
 

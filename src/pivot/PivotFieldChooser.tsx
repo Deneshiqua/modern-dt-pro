@@ -487,12 +487,15 @@ export function usePivotAreas({ config, fields, data, valueMappers, dateFields, 
             <AggregateMenuButton
               label={labelOf(value.field)}
               aggregate={value.aggregate}
-              onChange={(aggregate) =>
+              onChange={(aggregate) => {
+                // Pivot veri alaninda ozet zorunlu; Yok (null) yok sayilir
+                if (!aggregate) return;
                 onChange({
                   ...config,
                   values: config.values.map((item, i) =>
                     i === index ? { ...item, aggregate } : item),
-                })}
+                });
+              }}
             />
           ) : null}
         </FieldChip>
@@ -827,22 +830,34 @@ function ChipContextMenu({
   );
 }
 
-/** Veri alani cipinde ozet turunu (Toplam, Ortalama...) secen menu. */
-function AggregateMenuButton({
+/** Veri alani / Alan Secici cipinde ozet turunu (Toplam, Ortalama...) secen menu. */
+export function AggregateMenuButton({
   label,
   aggregate,
   onChange,
+  allowNone = false,
+  noneLabel = "Yok",
 }: {
   label: string;
-  aggregate: DataTablePivotAggregate;
-  onChange: (aggregate: DataTablePivotAggregate) => void;
+  /** Secili ozet; null/undefined = Yok (yalnizca allowNone iken). */
+  aggregate: DataTablePivotAggregate | null | undefined;
+  onChange: (aggregate: DataTablePivotAggregate | null) => void;
+  /** Tablo Alan Secici icin: ozet kapali secenegi. */
+  allowNone?: boolean;
+  noneLabel?: string;
 }) {
+  const selectedLabel = aggregate ? PIVOT_AGGREGATE_LABELS[aggregate] : noneLabel;
   return (
     <Popover className="relative">
       <PopoverButton
         title={`${label} özet türü`}
-        aria-label={`${label} özet türü: ${PIVOT_AGGREGATE_LABELS[aggregate]}`}
-        className="dark:hover:bg-dark-500 grid size-6 place-items-center rounded-none text-gray-400 outline-hidden hover:bg-gray-200 hover:text-gray-700"
+        aria-label={`${label} özet türü: ${selectedLabel}`}
+        className={clsx(
+          "dark:hover:bg-dark-500 grid size-6 place-items-center rounded-none outline-hidden hover:bg-gray-200",
+          aggregate
+            ? "text-primary-600 dark:text-primary-400 hover:text-primary-700"
+            : "text-gray-400 hover:text-gray-700",
+        )}
       >
         <span className="text-sm leading-none font-semibold">Σ</span>
       </PopoverButton>
@@ -855,6 +870,26 @@ function AggregateMenuButton({
             <p className="dark:text-dark-300 px-3 pt-1 pb-1.5 text-[11px] font-semibold text-gray-400">
               Özet türü
             </p>
+            {allowNone ? (
+              <button
+                type="button"
+                role="menuitemradio"
+                aria-checked={!aggregate}
+                onClick={() => {
+                  onChange(null);
+                  close();
+                }}
+                className={clsx(
+                  "dark:hover:bg-dark-600 flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm outline-hidden hover:bg-gray-100",
+                  !aggregate
+                    ? "text-primary-600 dark:text-primary-400 font-medium"
+                    : "dark:text-dark-100 text-gray-700",
+                )}
+              >
+                <CheckIcon className={clsx("size-4", aggregate && "invisible")} />
+                {noneLabel}
+              </button>
+            ) : null}
             {AGGREGATES.map((item) => {
               const selected = item === aggregate;
               return (

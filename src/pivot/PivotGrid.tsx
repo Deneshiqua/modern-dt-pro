@@ -620,6 +620,11 @@ export function PivotGrid({
                           top={top}
                           headerRowHeight={headerRowHeight}
                           onToggle={toggleColumn}
+                          alignStyle={
+                            cell.valueIndex !== undefined
+                              ? valueAlignStyles[cell.valueIndex]
+                              : undefined
+                          }
                         />
                       ))}
                     </tr>
@@ -761,18 +766,35 @@ function ColumnHeaderCell({
   top,
   headerRowHeight,
   onToggle,
+  alignStyle,
 }: {
   cell: PivotHeaderCell;
   top: number;
   headerRowHeight: number;
   onToggle: (path: string) => void;
+  /** Olcum basliklari ve (tek olcumde) yaprak kolon basliklarinda sayi bicimi hizasi. */
+  alignStyle?: CSSProperties;
 }) {
+  // Varsayilan sayi hizasi sag; Sayı biçimi textAlign override eder
+  const textAlign = alignStyle?.textAlign
+    ?? (cell.valueIndex !== undefined || cell.kind === "data" ? "right" : undefined);
   return (
     <th
       colSpan={cell.colSpan}
       rowSpan={cell.rowSpan}
       className={clsx("dtp-pivot-col", `dtp-pivot-${cell.kind}`)}
-      style={{ top, height: headerRowHeight * cell.rowSpan }}
+      style={{
+        top,
+        height: headerRowHeight * cell.rowSpan,
+        ...alignStyle,
+        // Flex head text-align yerine justify kullanir
+        ...(textAlign
+          ? {
+              ["--dtp-pivot-head-justify" as string]:
+                textAlign === "left" ? "flex-start" : textAlign === "center" ? "center" : "flex-end",
+            }
+          : null),
+      }}
     >
       <span className="dtp-pivot-head">
         {cell.expandable && cell.path !== undefined ? (

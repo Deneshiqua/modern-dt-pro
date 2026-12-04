@@ -35,18 +35,21 @@ function buildPlaygroundCode(options: {
     '  excludeColumns={["id"]}',
     "  columnLabels={COLUMN_LABELS}",
     "  valueMappers={VALUE_MAPPERS}",
-    "  enableSorting={false}",
-    "  enableColumnFilter={false}",
-    "  enableColumnHeaderFilter={false}",
-    "  enableColumnPicker={false}",
-    "  enableGrouping={false}",
-    "  enableExcelExport={false}",
-    "  enableJsonExport={false}",
-    "  enableSearch={false}",
-    "  enableVirtualization={false}",
-    "  enableColumnResizing={false}",
-    "  fitColumns={false}",
-    "  defaultViewSettings={{ showTitle: false, expandGroups: false }}",
+    "  enableRowSelection",
+    "  defaultViewSettings={{",
+    "    showTitle: true,",
+    "    expandGroups: true,",
+    "    rowSelection: true,",
+    "    sorting: true,",
+    "    columnFilter: true,",
+    "    columnHeaderFilter: true,",
+    "    columnPicker: true,",
+    "    columnResizing: true,",
+    "    grouping: true,",
+    "    excelExport: true,",
+    "    jsonExport: true,",
+    "    search: true,",
+    "  }}",
   ];
 
   if (options.sql) lines.push("  sqlQuery={SAMPLE_SQL}");
@@ -178,7 +181,8 @@ export function Playground({ onNotify }: PlaygroundProps) {
             <DataTable
               data={rows}
               title={title}
-              stateStorageKey="playground"
+              // Eski playground kayitlari ozellikleri kapali birakiyordu; yeni anahtar
+              stateStorageKey="playground-v2"
               excludeColumns={["id"]}
               columnLabels={COLUMN_LABELS}
               valueMappers={VALUE_MAPPERS}
@@ -197,18 +201,21 @@ export function Playground({ onNotify }: PlaygroundProps) {
               enableDataImport={settingsPanel}
               onNotify={onNotify}
               onSelectionChange={(selected) => setSelectedCount(selected.length)}
-              enableSorting={false}
-              enableColumnFilter={false}
-              enableColumnHeaderFilter={false}
-              enableColumnPicker={false}
-              enableGrouping={false}
-              enableExcelExport={false}
-              enableJsonExport={false}
-              enableSearch={false}
-              enableVirtualization={false}
-              enableColumnResizing={false}
-              fitColumns={false}
-              defaultViewSettings={{ showTitle: false, expandGroups: false }}
+              enableRowSelection
+              defaultViewSettings={{
+                showTitle: true,
+                expandGroups: true,
+                rowSelection: true,
+                sorting: true,
+                columnFilter: true,
+                columnHeaderFilter: true,
+                columnPicker: true,
+                columnResizing: true,
+                grouping: true,
+                excelExport: true,
+                jsonExport: true,
+                search: true,
+              }}
             />
           </div>
         )}

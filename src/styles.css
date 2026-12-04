@@ -70,35 +70,82 @@
 }
 
 /*
- * Bu modda tek scroll yüzeyi vardır: .dtp-grid-horizontal (hem X hem Y).
- * thead ve tbody kendi overflow'larını kaybeder (position:sticky icin scroll
- * siniri kurmasinlar diye); thead bunun yerine sticky/top ile "yapisir".
+ * Yatay + dikey tek scroll yuzeyi: .dtp-grid-horizontal-scroll.
+ * Grid kendisi overflow:hidden; Genel Toplam (.dtp-frozen-footer) scroll disinda
+ * altta sabit kalir. thead sticky/top ile yapisir.
  * Nedeni: overflow-y:auto olan bir elemanda overflow-x hicbir zaman gercekten
  * "visible" olamaz (tarayici otomatik "auto"ya cevirir), bu da o elemani
  * istemeden yatay sabitleme (pin) icin yanlis bir sinir haline getirir.
  */
 .dtp-grid-horizontal {
-  overflow: auto;
+  overflow: hidden;
 }
 
-.dtp-grid-horizontal .dtp-table-scroll {
+.dtp-grid-horizontal-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #94a3b8 transparent;
+}
+
+.dark .dtp-grid-horizontal-scroll {
+  scrollbar-color: #7a868c transparent;
+}
+
+.dtp-grid-horizontal-scroll .dtp-table-scroll {
   width: var(--dtp-row-width, 100%);
   min-width: var(--dtp-row-width, 100%);
   height: auto;
   min-height: auto;
 }
 
-.dtp-grid-horizontal .dtp-table-scroll .dtp-thead {
+.dtp-grid-horizontal-scroll .dtp-table-scroll .dtp-thead {
   position: sticky;
   top: 0;
   z-index: 30;
   overflow: visible;
 }
 
-.dtp-grid-horizontal .dtp-table-scroll .dtp-tbody {
+.dtp-grid-horizontal-scroll .dtp-table-scroll .dtp-tbody {
   flex: 0 0 auto;
   min-height: auto;
   overflow: visible;
+}
+
+/* Yatay scroll modunda Genel Toplam: scroll kardeşinin altinda sabit */
+.dtp-frozen-footer {
+  flex: 0 0 auto;
+  overflow: hidden;
+  /* Yatay scroll alanindaki dikey scrollbar kadar sag pay */
+  padding-right: var(--dtp-footer-scrollbar-gap, 8px);
+  box-sizing: border-box;
+  z-index: 20;
+  box-shadow: 0 -2px 6px -2px rgba(15, 23, 42, 0.18);
+}
+
+.dark .dtp-frozen-footer {
+  box-shadow: 0 -2px 8px -2px rgba(0, 0, 0, 0.55);
+}
+
+.dtp-frozen-footer .dtp-table-scroll {
+  height: auto;
+  min-height: auto;
+  flex: 0 0 auto;
+  width: var(--dtp-row-width, 100%);
+  min-width: var(--dtp-row-width, 100%);
+}
+
+.dtp-frozen-footer .dtp-tfoot {
+  display: block;
+  overflow: visible;
+  box-shadow: none;
+  padding-right: 0;
+}
+
+.dtp-frozen-footer .dtp-table-scroll .dtp-td:last-child {
+  padding-right: 1rem;
+  margin-right: 0;
 }
 
 .dtp-table-scroll {
@@ -113,7 +160,8 @@
 }
 
 .dtp-table-scroll .dtp-thead,
-.dtp-table-scroll .dtp-tbody {
+.dtp-table-scroll .dtp-tbody,
+.dtp-table-scroll .dtp-tfoot {
   display: block;
   width: 100%;
   scrollbar-gutter: stable;
@@ -130,6 +178,32 @@
   overflow: auto;
   scrollbar-width: thin;
   scrollbar-color: #94a3b8 transparent;
+}
+
+/* Genel Toplam: tbody scroll disinda altta sabit (thead gibi) */
+.dtp-table-scroll .dtp-tfoot {
+  flex: 0 0 auto;
+  overflow: hidden;
+  /* tbody kaydirma cubugu (8px) kadar pay; border'lar govde ile hizalansin */
+  scrollbar-gutter: auto;
+  padding-right: 8px;
+  box-sizing: border-box;
+  z-index: 20;
+  box-shadow: 0 -2px 6px -2px rgba(15, 23, 42, 0.18);
+}
+
+.dark .dtp-table-scroll .dtp-tfoot {
+  box-shadow: 0 -2px 8px -2px rgba(0, 0, 0, 0.55);
+}
+
+/* tfoot'ta last-cell -8px hacki yok: kaydirma cubuguna genisleme yok, padding-right ile hiza */
+.dtp-table-scroll .dtp-tfoot .dtp-td:last-child {
+  padding-right: 1rem;
+  margin-right: 0;
+}
+
+.dtp .dtp-table-dense .dtp-tfoot .dtp-td:last-child {
+  padding-right: 0.5rem;
 }
 
 .dark .dtp-table-scroll .dtp-tbody {
@@ -157,7 +231,8 @@
 }
 
 .dtp-table-scroll .dtp-thead .dtp-tr,
-.dtp-table-scroll .dtp-tbody .dtp-tr {
+.dtp-table-scroll .dtp-tbody .dtp-tr,
+.dtp-table-scroll .dtp-tfoot .dtp-tr {
   display: grid;
   grid-template-columns: var(--dtp-col-template);
   justify-content: stretch;
@@ -192,8 +267,9 @@
 }
 
 /* Tek scroll yuzeyinde kaydirma cubugu icin pay gerekmez; negatif bosluk 8px'lik yatay tasma yaratir */
-.dtp-grid-horizontal .dtp-table-scroll .dtp-th:last-child,
-.dtp-grid-horizontal .dtp-table-scroll .dtp-td:last-child {
+.dtp-grid-horizontal-scroll .dtp-table-scroll .dtp-th:last-child,
+.dtp-grid-horizontal-scroll .dtp-table-scroll .dtp-td:last-child,
+.dtp-frozen-footer .dtp-table-scroll .dtp-td:last-child {
   margin-right: 0;
 }
 
@@ -419,18 +495,28 @@
 }
 
 .dtp-table-unfixed .dtp-thead,
-.dtp-table-unfixed .dtp-tbody {
+.dtp-table-unfixed .dtp-tbody,
+.dtp-table-unfixed .dtp-tfoot {
   display: table-row-group;
   overflow: visible;
   scrollbar-gutter: auto;
+  box-shadow: none;
 }
 
 .dtp-table-unfixed .dtp-thead {
   display: table-header-group;
 }
 
+.dtp-table-unfixed .dtp-tfoot {
+  display: table-footer-group;
+  position: sticky;
+  bottom: 0;
+  z-index: 25;
+}
+
 .dtp-table-unfixed .dtp-thead .dtp-tr,
-.dtp-table-unfixed .dtp-tbody .dtp-tr {
+.dtp-table-unfixed .dtp-tbody .dtp-tr,
+.dtp-table-unfixed .dtp-tfoot .dtp-tr {
   display: table-row;
   grid-template-columns: none;
 }
@@ -599,10 +685,21 @@
   min-width: 7rem;
 }
 
+/* Sayi / olcum basliklari: hucrelerle ayni (saga); flex head text-align'i yoksayar */
 .dtp .dtp-pivot-table th.dtp-pivot-data {
   text-align: right;
   font-weight: 500;
   color: var(--dtp-pivot-muted);
+}
+
+/* Kolon basliklari: --dtp-pivot-head-justify inline (olcum / yaprak) ile hizalanir */
+.dtp .dtp-pivot-table th.dtp-pivot-col .dtp-pivot-head {
+  width: 100%;
+  justify-content: var(--dtp-pivot-head-justify, flex-start);
+}
+
+.dtp .dtp-pivot-table th.dtp-pivot-data .dtp-pivot-head {
+  justify-content: var(--dtp-pivot-head-justify, flex-end);
 }
 
 .dtp .dtp-pivot-table tbody th.dtp-pivot-rowhead {

@@ -56,6 +56,7 @@ export function Documentation() {
         <a href="#kolonlar">Kolonlar</a>
         <a href="#templateler">Template'ler</a>
         <a href="#gruplama">Gruplama</a>
+        <a href="#ayarlar">Tablo ayarları</a>
         <a href="#pivot">Pivot</a>
         <a href="#gorunum">Görünüm</a>
         <a href="#filtre">Filtre</a>
@@ -416,14 +417,32 @@ const columns: ColumnDef<Row>[] = [
 />`}
         </CodeBlock>
         <p>
-          Aggregate işlemi varsayılan olarak yapılmaz. Yalnızca{" "}
-          <code className="docs-code-inline">aggregate</code> içinde tanımlanan
-          kolonlar hesaplanır. Hazır değerler{" "}
-          <code className="docs-code-inline">sum | avg | count</code>; özel bir
-          TanStack <code className="docs-code-inline">AggregationFn</code> de
-          verilebilir.{" "}
+          Özet (aggregate) varsayılan olarak kapalıdır. İki ayrı kanal vardır:
+        </p>
+        <ul className="docs-list">
+          <li>
+            <strong>Grup satırı özeti.</strong>{" "}
+            <code className="docs-code-inline">aggregate</code> prop'u veya{" "}
+            <code className="docs-code-inline">settings.columnAggregates</code>{" "}
+            (Alan Seçici Σ / başlık sağ tık → <em>Grup özeti</em>). UI değeri prop'un
+            üstüne yazar. Hazır türler:{" "}
+            <code className="docs-code-inline">sum | avg | count | min | max</code>;
+            prop tarafında özel TanStack{" "}
+            <code className="docs-code-inline">AggregationFn</code> de verilebilir.
+          </li>
+          <li>
+            <strong>Genel Toplam (footer).</strong>{" "}
+            <code className="docs-code-inline">settings.columnFooterAggregates</code>{" "}
+            — başlık sağ tık → <em>Genel toplam</em>. Grup özetinden bağımsızdır;
+            seçilen kolonlar tablonun altında yapışkan <strong>Genel Toplam</strong>{" "}
+            satırında gösterilir (yatay kaydırmada da sabit kalır).
+          </li>
+        </ul>
+        <p>
           <code className="docs-code-inline">hideInGroupRow</code> listedeki kolonlar
-          grup ve genel toplam satırında boş kalır.
+          grup ve genel toplam satırında boş kalır. Eski yapılandırma JSON'unda yalnızca{" "}
+          <code className="docs-code-inline">columnAggregates</code> varsa footer'a da
+          kopyalanır; yeni kayıtlarda iki alan ayrı tutulur.
         </p>
         <CodeBlock>{`<DataTable
   data={rows}
@@ -434,8 +453,90 @@ const columns: ColumnDef<Row>[] = [
     score: "avg",
     code: "count",
   }}
+  enableSettingsPanel
+  settings={{
+    columnAggregates: { total: "sum" },
+    columnFooterAggregates: { total: "sum", quantity: "avg" },
+  }}
 />`}
         </CodeBlock>
+      </section>
+
+      <section className="card docs-section" id="ayarlar">
+        <h2>Tablo ayarları</h2>
+        <p>
+          <code className="docs-code-inline">enableSettingsPanel</code> toolbar'a{" "}
+          <strong>Tablo Ayarları</strong> penceresini ekler. Görünüm/özellik anahtarları
+          bu pencerede değil; toolbar <strong>Tablo Görünümü</strong> menüsündedir.
+          Yapılandırma özeti ve JSON'daki <code className="docs-code-inline">view</code>{" "}
+          alanı bu menüyle senkron kalır.
+        </p>
+        <ul className="docs-list">
+          <li>
+            <strong>Alan Seçici.</strong> Göster/gizle, sürükle veya oklarla sıra, çift
+            tıkla yeniden adlandır. Her kolonda <strong>Σ</strong> menüsü (Pivot ile aynı:
+            Toplam / Ortalama / Adet / En küçük / En büyük / Yok){" "}
+            <em>grup satırı</em> özetini ayarlar (
+            <code className="docs-code-inline">columnAggregates</code>). Görünürlük toolbar
+            kolon seçicisiyle ortaktır.
+          </li>
+          <li>
+            <strong>Kolon başlığı sağ tık.</strong>{" "}
+            <em>Grup özeti</em> ve <em>Genel toplam</em> ayrı alt menülerdir; Genel toplam
+            seçimleri <code className="docs-code-inline">columnFooterAggregates</code>{" "}
+            olarak saklanır ve yapışkan footer satırında gösterilir.
+          </li>
+          <li>
+            <strong>Koşullu Biçimlendirme.</strong> Örn.{" "}
+            <code className="docs-code-inline">total &gt;= 2000</code>; hücre veya tüm satır,
+            veri / grup-toplam satırlarına sınırlanabilir.
+          </li>
+          <li>
+            <strong>Sayı Biçimi.</strong> Varsayılan ve kolon bazlı ondalık, ayırıcı, para
+            birimi, yüzde ve hizalama. Sayısal hücreler (ve seçilen hizaya göre başlıklar)
+            buna uyar.
+          </li>
+          <li>
+            <strong>Hücre Renkleri.</strong> Veri, dönüşümlü 2. renk, grup ve genel toplam
+            satırları — global veya kolon bazlı.
+          </li>
+          <li>
+            <strong>Yapılandırma.</strong> Tüm ayarların özeti ve paylaşılabilir JSON
+            (kopyala, indir, dosyadan yükle, düzenle/uygula).{" "}
+            <code className="docs-code-inline">grouping</code>,{" "}
+            <code className="docs-code-inline">columnAggregates</code>,{" "}
+            <code className="docs-code-inline">columnFooterAggregates</code> ve{" "}
+            <code className="docs-code-inline">view</code> dahildir.{" "}
+            <code className="docs-code-inline">stateStorageKey</code> ile localStorage'a da
+            yazılır.
+          </li>
+          <li>
+            <strong>Veri.</strong> JSON listesi yapıştır/yükle (
+            <code className="docs-code-inline">enableDataImport</code>;{" "}
+            <code className="docs-code-inline">dataSource</code> ile kullanılamaz).
+          </li>
+        </ul>
+        <CodeBlock>{`import { DataTable, type DataTableSettings } from "modern-dt-pro";
+
+const [settings, setSettings] = useState<DataTableSettings>({
+  columnAggregates: { total: "sum" },
+  columnFooterAggregates: { total: "sum" },
+  columnNumberFormats: { total: { decimalPlaces: 2, currencySymbol: "₺" } },
+});
+
+<DataTable
+  data={rows}
+  enableSettingsPanel
+  enableDataImport
+  settings={settings}
+  onSettingsChange={setSettings}
+/>`}
+        </CodeBlock>
+        <p>
+          Kontrolsüz kullanımda <code className="docs-code-inline">defaultSettings</code>.
+          Sekme gizlemek için{" "}
+          <code className="docs-code-inline">{"settingsTabs={{ data: false }}"}</code>.
+        </p>
       </section>
 
       <section className="card docs-section" id="pivot">
@@ -570,8 +671,11 @@ const [pivot, setPivot] = useState<DataTablePivotConfig<Sale>>({
           varsayılan biçimi (<code className="docs-code-inline">numberFormat</code>), bir veri
           alanı seçmek o alana özel biçimi (<code className="docs-code-inline">values[].numberFormat</code>)
           düzenler; alan biçiminde verilmeyen ayarlar varsayılandan gelir. Değişiklikler
-          önizlenir ve "Uygula" ile tabloya aktarılır. Excel çıktısında sayılar ham değer
-          olarak kalır.
+          önizlenir ve "Uygula" ile tabloya aktarılır.{" "}
+          <code className="docs-code-inline">textAlign</code> hem ölçü hücrelerine hem de
+          ölçü / yaprak kolon başlıklarına uygulanır (tek ölçüde değer satırı gizlense bile
+          örn. kategori sütun başlığı hücreyle aynı hizada kalır). Excel çıktısında sayılar
+          ham değer olarak kalır.
         </p>
         <CodeBlock>{`numberFormat: {
   textAlign: "right",          // left | center | right
@@ -647,14 +751,11 @@ const [pivot, setPivot] = useState<DataTablePivotConfig<Sale>>({
           Excel indir, JSON indir, Arama, Tablo başlığı.
         </p>
         <p>
-          Aynı anahtarlar <strong>Tablo Ayarları</strong> penceresinin{" "}
-          <strong>Görünüm</strong> sekmesinde de vardır (
-          <code className="docs-code-inline">enableSettingsPanel</code>). Menü ve
-          sekme aynı state'i paylaşır; birinde yapılan değişiklik diğerine yansır.
-          Açık özellikler <strong>Yapılandırma</strong> özetinde ve JSON'daki{" "}
-          <code className="docs-code-inline">view</code> alanında da görünür; JSON
-          uygulanınca switch'ler geri yüklenir. Pivot modunda Görünüm sekmesi
-          varsayılan olarak kapalıdır.
+          Açık özellikler <strong>Tablo Ayarları → Yapılandırma</strong> özetinde
+          ve JSON'daki <code className="docs-code-inline">view</code> alanında da
+          görünür (
+          <code className="docs-code-inline">enableSettingsPanel</code>
+          ); JSON uygulanınca switch'ler geri yüklenir.
         </p>
         <CodeBlock>{`<DataTable
   data={rows}
@@ -669,8 +770,7 @@ const [pivot, setPivot] = useState<DataTablePivotConfig<Sale>>({
         <p>
           Menüyü gizlemek için{" "}
           <code className="docs-code-inline">{"enableTableViewMenu={false}"}</code>.
-          Görünüm sekmesini gizlemek için{" "}
-          <code className="docs-code-inline">{"settingsTabs={{ view: false }}"}</code>.
+          Görünüm/özellik özeti Yapılandırma sekmesinde yer alır.
         </p>
       </section>
 
@@ -949,7 +1049,7 @@ const FEATURES = [
   },
   {
     title: "Gruplama",
-    desc: "Başlığı sürükleyerek çok seviyeli grup, toplam satırı ve sabit grup kolonu.",
+    desc: "Başlığı sürükleyerek çok seviyeli grup; Σ / sağ tık ile grup özeti ve yapışkan Genel Toplam satırı (ayrı ayarlar); sabit grup kolonu.",
   },
   {
     title: "Filtre",
@@ -993,11 +1093,11 @@ const FEATURES = [
   },
   {
     title: "Tablo görünümü",
-    desc: "Toolbar menüsü ve Tablo Ayarları > Görünüm sekmesinden tam ekran, sıkışık satır, kolon çizgileri, sanal kaydırma, sabit başlık ve özellik anahtarları.",
+    desc: "Toolbar Tablo Görünümü menüsünden tam ekran, sıkışık satır, kolon çizgileri, sanal kaydırma, sabit başlık ve özellik anahtarları. Yapılandırma JSON'unda view olarak saklanır.",
   },
   {
     title: "Tablo ayarları",
-    desc: "Görünüm, Alan Seçici, koşullu biçimlendirme, sayı biçimi, hücre renkleri, yapılandırma JSON ve Veri sekmesi.",
+    desc: "Alan Seçici (Σ grup özeti), koşullu biçimlendirme, sayı biçimi, hücre renkleri, yapılandırma JSON (columnAggregates / columnFooterAggregates / view dahil) ve Veri sekmesi. Görünüm anahtarları Tablo Görünümü menüsündedir.",
   },
   {
     title: "Kaydırma",
@@ -1035,7 +1135,7 @@ const COLUMN_PROPS: PropRow[] = [
   { name: "cellTemplate", type: "DataTableTemplateMap<T, DataTableCellTemplate<T>>", def: "—", desc: "Kolon bazlı normal hücre renderer'ları." },
   { name: "grupCellTemplate", type: "DataTableTemplateMap<T, DataTableGroupCellTemplate<T>>", def: "—", desc: "Kolon bazlı grup ve aggregate hücre renderer'ları." },
   { name: "headerTemplate", type: "DataTableTemplateMap<T, DataTableHeaderTemplate<T>>", def: "—", desc: "Kolon bazlı başlık renderer'ları." },
-  { name: "aggregate", type: "DataTableTemplateMap<T, DataTableAggregate<T>>", def: "—", desc: "Kolon bazlı aggregate işlemi. Tanımlanmayan kolonlarda hesaplama yapılmaz." },
+  { name: "aggregate", type: "DataTableTemplateMap<T, DataTableAggregate<T>>", def: "—", desc: "Grup satırı özeti (sum/avg/count/min/max veya AggregationFn). settings.columnAggregates varsa onu ezer. Genel Toplam için columnFooterAggregates kullanılır." },
   { name: "enableColumnPicker", type: "boolean", def: "true", desc: "Toolbar'daki Kolonları Seç menüsü." },
   { name: "enableColumnResizing", type: "boolean", def: "true", desc: "Kolon başlığından sürükleyerek genişlik. Tablo Görünümü menüsünden de açılır." },
   { name: "fitColumns", type: "boolean", def: "true", desc: "Kolonları tablo genişliğine orantılı sığdırır. false ise içerik genişliği ve yatay scroll kullanılır." },
@@ -1088,11 +1188,11 @@ const PAGINATION_PROPS: PropRow[] = [
 ];
 
 const SETTINGS_PROPS: PropRow[] = [
-  { name: "enableSettingsPanel", type: "boolean", def: "false", desc: "Toolbar'da Tablo Ayarları penceresi: Görünüm, Alan Seçici, Koşullu Biçimlendirme, Sayı Biçimi, Hücre Renkleri, Yapılandırma, Veri." },
-  { name: "settings", type: "DataTableSettings", def: "—", desc: "Kontrollü ayarlar: view (Görünüm/Özellikler), columnOrder, hiddenColumns, grouping, columnLabels, numberFormat, columnNumberFormats, cellStyles, columnCellStyles, conditions." },
+  { name: "enableSettingsPanel", type: "boolean", def: "false", desc: "Toolbar'da Tablo Ayarları: Alan Seçici (Σ grup özeti), Koşullu Biçimlendirme, Sayı Biçimi, Hücre Renkleri, Yapılandırma, Veri. Görünüm anahtarları Tablo Görünümü menüsündedir." },
+  { name: "settings", type: "DataTableSettings", def: "—", desc: "Kontrollü ayarlar: view, columnOrder, hiddenColumns, grouping, columnLabels, columnAggregates (grup satırı), columnFooterAggregates (yapışkan Genel Toplam), numberFormat, columnNumberFormats, cellStyles, columnCellStyles, conditions." },
   { name: "defaultSettings", type: "DataTableSettings", def: "—", desc: "Kontrolsüz kullanımda başlangıç ayarları. stateStorageKey verilirse ayarlar localStorage'da saklanır." },
   { name: "onSettingsChange", type: "(settings) => void", def: "—", desc: "Ayarlar değişince (pencereden ya da toolbar kolon seçicisinden)." },
-  { name: "settingsTabs", type: "Partial<Record<tab, boolean>>", def: "hepsi açık", desc: "Gösterilecek sekmeler, ör. { data: false } veya { view: false }." },
+  { name: "settingsTabs", type: "Partial<Record<tab, boolean>>", def: "hepsi açık", desc: "Gösterilecek sekmeler, ör. { data: false }." },
   { name: "enableDataImport", type: "boolean", def: "false", desc: "Veri sekmesi: JSON listesi yapıştır/yükle, tablo bu veriyle yeniden oluşur. dataSource ile çalışmaz." },
   { name: "onDataImport", type: "(rows) => void", def: "—", desc: "Veri sekmesinden yeni veri yüklenince." },
 ];
@@ -1169,11 +1269,13 @@ const TYPE_ROWS: PropRow[] = [
   { name: "DataTableCellTemplate<T>", type: "(CellContext<T, unknown>) => ReactNode", def: "—", desc: "Normal hücre renderer tipi." },
   { name: "DataTableGroupCellTemplate<T>", type: "(CellContext<T, unknown>) => ReactNode", def: "—", desc: "Grup hücresi renderer tipi." },
   { name: "DataTableHeaderTemplate<T>", type: "(HeaderContext<T, unknown>) => ReactNode", def: "—", desc: "Başlık renderer tipi." },
-  { name: "DataTableAggregate<T>", type: '"sum" | "avg" | "count" | AggregationFn<T>', def: "—", desc: "Kolon aggregate tanımı." },
+  { name: "DataTableColumnAggregate", type: '"sum" | "avg" | "count" | "min" | "max"', def: "—", desc: "UI / settings özet türü (grup satırı ve Genel Toplam)." },
+  { name: "DataTableAggregate<T>", type: "DataTableColumnAggregate | AggregationFn<T>", def: "—", desc: "aggregate prop tanımı; özel AggregationFn de olabilir." },
+  { name: "DataTableSettings", type: "object", def: "—", desc: "Tablo ayarları: view, grouping, columnAggregates, columnFooterAggregates, numberFormat, conditions vb." },
   { name: "DataTableTemplateMap<T, TTemplate>", type: "Partial<Record<keyof T, TTemplate>>", def: "—", desc: "Kolon id → template eşlemesi." },
-  { name: "TableViewSettings", type: "object", def: "—", desc: "Görünüm ve özellik anahtarları (tam ekran, sanal kaydırma, sıralama, filtre, export, arama vb.). Tablo Ayarları > Görünüm ve Tablo Görünümü menüsü ortak kullanır." },
-  { name: "TABLE_VIEW_APPEARANCE_SWITCHES", type: "array", def: "—", desc: "Görünüm anahtar listesi (etiketlerle). Menü ve Görünüm sekmesi bunu paylaşır." },
-  { name: "TABLE_VIEW_FEATURE_SWITCHES", type: "array", def: "—", desc: "Özellik anahtar listesi (etiketlerle). Menü ve Görünüm sekmesi bunu paylaşır." },
+  { name: "TableViewSettings", type: "object", def: "—", desc: "Görünüm ve özellik anahtarları (tam ekran, sanal kaydırma, sıralama, filtre, export, arama vb.). Tablo Görünümü menüsü ve Yapılandırma JSON view alanı." },
+  { name: "TABLE_VIEW_APPEARANCE_SWITCHES", type: "array", def: "—", desc: "Görünüm anahtar listesi (etiketlerle). Menü ve Yapılandırma özeti bunu paylaşır." },
+  { name: "TABLE_VIEW_FEATURE_SWITCHES", type: "array", def: "—", desc: "Özellik anahtar listesi (etiketlerle). Menü ve Yapılandırma özeti bunu paylaşır." },
   { name: "DataTableType", type: '"server" | "portal" | null', def: "—", desc: "Tablo çalışma kipi." },
   { name: "TextFilterOperator", type: "union", def: "—", desc: "contains | notContains | startsWith | endsWith | equals | notEquals." },
   { name: "ColumnFilterValue", type: "object", def: "—", desc: "facetValues ve textFilter." },

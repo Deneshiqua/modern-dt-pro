@@ -53,6 +53,13 @@ export const TBody = forwardRef<
   return <tbody ref={ref} className={clsx("dtp-tbody", className)} {...rest} />;
 });
 
+export const TFoot = forwardRef<
+  HTMLTableSectionElement,
+  HTMLAttributes<HTMLTableSectionElement>
+>(function TFoot({ className, ...rest }, ref) {
+  return <tfoot ref={ref} className={clsx("dtp-tfoot", className)} {...rest} />;
+});
+
 export function Tr({
   className,
   ...rest

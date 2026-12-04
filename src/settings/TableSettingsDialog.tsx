@@ -13,7 +13,6 @@ import { hasPivotCellStyles, pivotColorStyle } from "../pivot/pivotCellStyles";
 import { describePivotNumberFormat, hasPivotNumberFormat } from "../pivot/pivotNumberFormat";
 import { SETTINGS_TERMS } from "../pivot/settingsTerms";
 import { TableColumnsPanel, type TableColumnsPanelColumn } from "./TableColumnsPanel";
-import { TableViewSettingsPanel } from "./TableViewSettingsPanel";
 import {
   TABLE_VIEW_APPEARANCE_SWITCHES,
   TABLE_VIEW_FEATURE_SWITCHES,
@@ -54,6 +53,10 @@ function compact(settings: DataTableSettings): DataTableSettings {
   if (!next.hiddenColumns?.length) delete next.hiddenColumns;
   if (!next.grouping?.length) delete next.grouping;
   if (!next.columnLabels || Object.keys(next.columnLabels).length === 0) delete next.columnLabels;
+  if (!next.columnAggregates || Object.keys(next.columnAggregates).length === 0) delete next.columnAggregates;
+  if (!next.columnFooterAggregates || Object.keys(next.columnFooterAggregates).length === 0) {
+    delete next.columnFooterAggregates;
+  }
   if (!next.conditions?.length) delete next.conditions;
   const view = pickTableViewSettings(next.view);
   if (view) next.view = view;
@@ -145,32 +148,13 @@ export function TableSettingsDialog({
     || Object.values(settings.columnCellStyles ?? {}).some(hasPivotCellStyles);
   const columnChanges = (settings.columnOrder?.length ? 1 : 0)
     + (settings.hiddenColumns?.length ?? 0)
-    + Object.keys(settings.columnLabels ?? {}).length;
+    + Object.keys(settings.columnLabels ?? {}).length
+    + Object.keys(settings.columnAggregates ?? {}).length
+    + Object.keys(settings.columnFooterAggregates ?? {}).length;
 
-  const enabledFeatureCount =
-    Number(viewSettings.showTitle) +
-    Number(viewSettings.rowSelection) +
-    Number(viewSettings.sorting) +
-    Number(viewSettings.columnFilter) +
-    Number(viewSettings.columnHeaderFilter) +
-    Number(viewSettings.columnPicker) +
-    Number(viewSettings.columnResizing) +
-    Number(viewSettings.grouping) +
-    Number(viewSettings.excelExport) +
-    Number(viewSettings.jsonExport) +
-    Number(viewSettings.search);
-
+  // Gorunum sekmesi yok: switch'ler toolbar "Tablo Gorunumu" menusunde;
+  // Yapilandirma ozet/JSON'da view alani olarak durur.
   const sections: PivotSettingsSection[] = [
-    {
-      id: "view" as const,
-      badge: <TabCount count={enabledFeatureCount} />,
-      content: (
-        <TableViewSettingsPanel
-          settings={viewSettings}
-          onChange={onViewSettingsChange}
-        />
-      ),
-    },
     {
       id: "fieldChooser" as const,
       badge: columnChanges > 0 ? <TabDot /> : null,
@@ -179,11 +163,13 @@ export function TableSettingsDialog({
           columns={columns}
           hidden={hidden}
           labels={settings.columnLabels ?? {}}
+          aggregates={settings.columnAggregates ?? {}}
           onClose={onClose}
           onChange={(change) => update({
             columnOrder: change.columnOrder.length > 0 ? change.columnOrder : undefined,
             hiddenColumns: change.hiddenColumns,
             columnLabels: change.columnLabels,
+            columnAggregates: change.columnAggregates,
           })}
         />
       ),
@@ -415,6 +401,32 @@ function TableSettingsSummary({
               {labelEntries.map(([id, name]) => (
                 <li key={id}>
                   <span className="dark:text-dark-200 text-gray-600">{id}</span> → <span className="font-medium">{name}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </SummaryRow>
+        <SummaryRow label="Grup özetleri">
+          {Object.keys(settings.columnAggregates ?? {}).length === 0 ? empty : (
+            <ul className="flex flex-col gap-1 text-sm">
+              {Object.entries(settings.columnAggregates ?? {}).map(([id, kind]) => (
+                <li key={id}>
+                  <span className="dark:text-dark-200 text-gray-600">{labelOf(id)}</span>
+                  {" → "}
+                  <span className="font-medium">{kind}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </SummaryRow>
+        <SummaryRow label="Genel toplam özetleri">
+          {Object.keys(settings.columnFooterAggregates ?? {}).length === 0 ? empty : (
+            <ul className="flex flex-col gap-1 text-sm">
+              {Object.entries(settings.columnFooterAggregates ?? {}).map(([id, kind]) => (
+                <li key={id}>
+                  <span className="dark:text-dark-200 text-gray-600">{labelOf(id)}</span>
+                  {" → "}
+                  <span className="font-medium">{kind}</span>
                 </li>
               ))}
             </ul>
